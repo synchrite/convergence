@@ -13,7 +13,7 @@ original has its own repository and site; nothing here replaces it.
 
 | Path | What it is | Runs on |
 |---|---|---|
-| `dos/CONVERGE.EXE` | **DOS edition.** A CRT service-bench game plus a test-pattern generator for a real monitor | DOS, 486 class PC, SVGA, AdLib / Sound Blaster |
+| `dos/CONVERGE.EXE` | **DOS edition.** A year as the apprentice in a TV repair shop in 1982: alignment jobs, fault finding with a meter and a scope, and a shop of your own; plus a test-pattern generator for a real monitor | DOS, 486 class PC, SVGA, AdLib / Sound Blaster |
 | `index.html` | **Main page.** The DOS edition running in a DOS emulator (js-dos), with links to the rest | Browser, served over http |
 | `play/` | The emulator and the bundle it loads; see `play/README.md` | |
 | `archive/` | Shelved games: the Convergence Bench and Inside the tube. Not linked from the site; see `archive/README.md` | Browser |

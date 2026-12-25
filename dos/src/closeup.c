@@ -39,6 +39,7 @@ static int ang8(int y, int x)          /* direction 0..255, 0 = right, 64 = down
 enum { M_STEEL, M_GLASS, M_DAG, M_COPPER, M_CORE, M_CREAM, M_NECK, M_CAB, M_YEL, M_MAG, M_CYA };
 static short rl[480], rr[480];
 static u8 wt2[130], wt4[130];          /* half width of a circle and of a rounded rectangle, by height */
+static int dim;                        /* rings that are not being touched are drawn darker */
 static int yrot;                       /* how far the yoke is turned */
 static int axx(int t) { return 128 + t * 220 / 256; }
 static int axy(int t) { return 158 + t * 38 / 256; }
@@ -49,39 +50,42 @@ static void rev_begin(void)
         wt2[i] = (u8)clampi(isq((long)k * 4) , 0, 255); wt4[i] = (u8)clampi(isq((long)isq((long)m * 256) * 32) , 0, 255); }
     for (i = 0; i < 480; i++) { rl[i] = 32000; rr[i] = -32000; }
 }
+static int dry;                        /* mark a slice as covered without painting it */
 static void shade(int m, int x, int y, int nx, int ny, int face, int t)
 {
-    int l = 118 + (-nx * 62 - ny * 84) * (128 - face / 2) / 16384 + face / 3, r, g, b, a, s;
+    int l = 118 + (((-nx * 62 - ny * 84) * (128 - (face >> 1))) >> 14) + ((face * 85) >> 8), r, g, b, a, s;
     l = clampi(l, 14, 255);
     s = l > 178 ? (l - 178) * 2 : 0;       /* the shine */
     switch (m) {
-    case M_STEEL: r = l * 200 / 200 + s; g = l * 204 / 200 + s; b = l * 214 / 200 + s; break;
-    case M_GLASS: r = l * 96 / 160 + s; g = l * 112 / 160 + s; b = l * 124 / 160 + s; break;
-    case M_DAG: r = l * 46 / 160 + s / 3; g = l * 46 / 160 + s / 3; b = l * 54 / 160 + s / 2; break;
-    case M_COPPER:
+    case M_STEEL: r = l + s; g = l + s; b = l + (l >> 4) + s; break;
+    case M_GLASS: r = ((l * 77) >> 7) + s; g = ((l * 90) >> 7) + s; b = ((l * 99) >> 7) + s; break;
+    case M_DAG: r = ((l * 38) >> 7) + (s >> 2); g = r; b = ((l * 45) >> 7) + (s >> 1); break;
+    case M_COPPER:                         /* end turns: the wires run across the slices */
         a = ang8(ny, nx) + yrot;
-        l = l * (((a * 3 + t / 3) & 3) == 0 ? 150 : ((a * 3) & 3) == 2 ? 226 : 196) / 200;
-        r = l * 226 / 160 + s; g = l * 122 / 160 + s; b = l * 54 / 160 + s / 2; break;
+        l = (l * (((a * 3 + (t >> 1)) & 3) == 0 ? 92 : ((a * 3) & 3) == 2 ? 146 : 124)) >> 7;
+        r = ((l * 181) >> 7) + s; g = ((l * 98) >> 7) + s; b = ((l * 43) >> 7) + (s >> 1); break;
     case M_CORE:                           /* four windings on a dark ferrite ring */
         a = (ang8(ny, nx) + yrot) & 63;
-        if (a > 8 && a < 56) { l = l * ((a & 1) ? 170 : 220) / 200; if (a < 11 || a > 53) l = l * 3 / 4; r = l * 214 / 160 + s; g = l * 108 / 160 + s; b = l * 44 / 160 + s / 2; }
-        else { r = l * 62 / 160; g = l * 58 / 160; b = l * 62 / 160; }
+        if (a > 8 && a < 56) { l = (l * ((a & 1) ? 108 : 142)) >> 7; if (a < 11 || a > 53) l = (l * 96) >> 7; r = ((l * 171) >> 7) + s; g = ((l * 86) >> 7) + s; b = ((l * 35) >> 7) + (s >> 1); }
+        else { r = (l * 50) >> 7; g = (l * 46) >> 7; b = (l * 50) >> 7; }
         break;
-    case M_CREAM: r = l * 214 / 170 + s; g = l * 204 / 170 + s; b = l * 170 / 170 + s; break;
-    case M_NECK: r = l * 130 / 170 + s * 2; g = l * 146 / 170 + s * 2; b = l * 158 / 170 + s * 2; break;
-    case M_CAB: r = l * 150 / 170; g = l * 138 / 170; b = l * 112 / 170; break;
-    case M_YEL: r = l * 255 / 150 + s; g = l * 212 / 150 + s; b = l * 50 / 150 + s; break;
-    case M_MAG: r = l * 240 / 150 + s; g = l * 70 / 150 + s; b = l * 236 / 150 + s; break;
-    default: r = l * 50 / 150 + s; g = l * 214 / 150 + s; b = l * 240 / 150 + s; break;
+    case M_CREAM: r = ((l * 161) >> 7) + s; g = ((l * 154) >> 7) + s; b = l + s; break;
+    case M_NECK: r = ((l * 98) >> 7) + s * 2; g = ((l * 110) >> 7) + s * 2; b = ((l * 119) >> 7) + s * 2; break;
+    case M_CAB: r = (l * 113) >> 7; g = (l * 104) >> 7; b = (l * 84) >> 7; break;
+    case M_YEL: r = ((l * 218) >> 7) + s; g = ((l * 181) >> 7) + s; b = ((l * 43) >> 7) + s; break;
+    case M_MAG: r = ((l * 205) >> 7) + s; g = ((l * 60) >> 7) + s; b = ((l * 201) >> 7) + s; break;
+    default: r = ((l * 43) >> 7) + s; g = ((l * 183) >> 7) + s; b = ((l * 205) >> 7) + s; break;
     }
+    if (dim) { r = (r * 5) >> 3; g = (g * 5) >> 3; b = (b * 5) >> 3; }
     px(x, y, r, g, b);
 }
 static void span(int m, int x0, int x1, int y, int cx, int ny, int rx, int face, int t)
 {
-    int x;
+    int x, st = 127 * 256 / rx;
+    if (dry) return;
     if (x0 < cx0) x0 = cx0;
     if (x1 > cx1) x1 = cx1;
-    for (x = x0; x <= x1; x++) shade(m, x, y, (x - cx) * 127 / rx, ny, face, t);
+    for (x = x0; x <= x1; x++) shade(m, x, y, ((x - cx) * st) >> 8, ny, face, t);
 }
 static void slice(int t, int rx, int ry, int sq, int m, int face)   /* sq 0 = round .. 256 = nearly square; face 0 = side, 127 = end face */
 {
@@ -114,8 +118,8 @@ static void caps(int x0, int y0, int x1, int y1, int rad, int r, int g, int b)  
     if (ya < cy0) ya = cy0;
     if (yb > cy1) yb = cy1;
     for (y = ya; y <= yb; y++) for (x = xa; x <= xb; x++) {
-        int k = L ? ((x - x0) * dx + (y - y0) * dy) * 64 / L : 0, ex, ey, d, l;
-        k = clampi(k, 0, 64); ex = (x - x0) * 64 - dx * k; ey = (y - y0) * 64 - dy * k;
+        int k = L ? ((x - x0) * dx + (y - y0) * dy) * 256 / L : 0, ex, ey, d, l;
+        k = clampi(k, 0, 256); ex = ((x - x0) * 256 - dx * k) / 4; ey = ((y - y0) * 256 - dy * k) / 4;
         d = (ex / 8) * (ex / 8) + (ey / 8) * (ey / 8);
         if (d > R2 * 64) continue;
         l = 200 - (ex * 62 + ey * 84) / (64 * rad);
@@ -165,7 +169,8 @@ static const char *potn[NPOT] = { "HGT", "H.C", "V.C", "PIN", "TRAP", "BRT" };
 #define FBX 26                 /* flyback transformer */
 #define FBY 252
 #define KNX (FBX + 26)
-#define KNY (FBY + 34)
+#define KNY (FBY + 32)
+#define KNY2 (FBY + 76)
 
 static void pot(int i, int turn)
 {
@@ -195,9 +200,9 @@ static void flyback(void)
     int x = FBX, y = FBY, i;
     slab(x + 60, y + 8, 14, 84, 6, 70, 66, 70);                          /* ferrite core */
     slab(x, y, 62, 100, 8, 52, 50, 58);
-    for (i = 0; i < 4; i++) hline(x + 2, x + 58, y + 76 + i * 5, rgbc(20, 20, 26));
-    box(x + 6, y + 8, 50, 62, GRAY(7));
-    text8(x + 11, y + 12, "FOCUS", C_WHITE); text8(x + 7, y + 60, "SCREEN", C_WHITE);
+    for (i = 0; i < 2; i++) hline(x + 2, x + 58, y + 92 + i * 4, rgbc(20, 20, 26));
+    box(x + 4, y + 5, 53, 84, GRAY(7));
+    text8(x + 11, y + 10, "FOCUS", C_WHITE); text8(x + 7, y + 54, "SCREEN", C_WHITE); knob(KNX, KNY2, 4);
 }
 static void board(void)
 {
@@ -225,6 +230,7 @@ static void paint_base(void)
     clip(AX, AY, AX1, AY1);
     dfill(AX, AY, AW, 250, 24, 30, 48, 44, 46, 58);
     dfill(AX, AY + 250, AW, AH - 250, 74, 50, 32, 30, 18, 12);
+    for (i = AY + 10; i < 284; i += 16) for (t = AX + 8 + ((i >> 4) & 1) * 8; t < AX1; t += 16) { pset(t, i, 0); pset(t + 1, i, 0); pset(t, i + 1, 0); pset(t + 1, i + 1, rgbc(70, 80, 104)); }   /* pegboard */
     /* tube, near to far: cone, graphite, bare glass, steel band, the front of the cabinet */
     rev_begin();
     for (t = 140; t >= 8; t--) {
@@ -234,13 +240,12 @@ static void paint_base(void)
     for (t = 7; t >= -4; t--) slice(t, 100, 124, 256, M_STEEL, t == 7 ? 90 : 0);
     for (t = -5; t >= -34; t--) slice(t, 118, 142, 256, M_CAB, t == -5 ? 100 : 0);
     /* the anode: a clear patch in the graphite, the rubber cap, the red lead */
-    { int cx = 172, cy = 96, a, b; for (b = -13; b <= 13; b++) for (a = -22; a <= 22; a++) if (a * a * 169 + b * b * 484 <= 81796) px(cx + a, cy + b, 104 - a, 118 - a, 130 - a); }
+    { int cx = 190, cy = 88, a, b; for (b = -13; b <= 13; b++) for (a = -22; a <= 22; a++) if (a * a * 169 + b * b * 484 <= 81796) px(cx + a, cy + b, 104 - a, 118 - a, 130 - a); }
     board();
     shadow(FBX + 50, FBY + 100, 50, 8);
     flyback();
-    wire(FBX + 40, FBY - 4, 10, 60, 170, 92, 3, 220, 30, 24);
-    caps(170, 95, 174, 93, 11, 150, 30, 28); caps(170, 92, 174, 90, 6, 196, 44, 38);
-    /* braid from the graphite to the neck board */
+    wire(FBX + 40, FBY - 4, 176, 226, 189, 88, 3, 220, 30, 24);
+    caps(188, 88, 192, 86, 11, 150, 30, 28); caps(188, 85, 192, 83, 6, 196, 44, 38);
     /* mains capacitors, heat sinks */
     shadow(132, 322, 20, 7); shadow(166, 324, 20, 7);
     can(126, 316, 15, 46, 40, 70, 130); can(162, 318, 15, 46, 40, 70, 130);
@@ -296,18 +301,24 @@ static void rings(int control)
     rev_begin(); solid(222, 214, 14, 20, 14, 20, M_NECK, 0);
     for (p = 0; p < 3; p++) {
         int on = control == CT_PURA + p * 2 || control == CT_PURA + p * 2 + 1;
+        dim = !on && control >= CT_PURA && control <= CT_P6S;
         for (s = -1; s <= 1; s += 2) {
             tab(p, s, &x0, &y0, -4); tab(p, s, &x1, &y1, 13);
             if (on) caps(x0, y0, x1, y1, 7, 255, 255, 255);
-            caps(x0, y0, x1, y1, 5, rc[p][0], rc[p][1], rc[p][2]);
-            rev_begin(); solid(ringt[p] + (s > 0 ? 8 : 3), ringt[p] + (s > 0 ? 5 : 0), 24, 35, 24, 35, M_YEL + p, 0);
+            caps(x0, y0, x1, y1, 5, rc[p][0] * (dim ? 5 : 8) / 8, rc[p][1] * (dim ? 5 : 8) / 8, rc[p][2] * (dim ? 5 : 8) / 8);
+            rev_begin(); dry = 1;                         /* what the next ring will cover is not painted */
+            if (s < 0) slice(ringt[p] + 8, 24, 35, 0, 0, 0); else if (p < 2) slice(ringt[p + 1] + 3, 24, 35, 0, 0, 0); else slice(270, 14, 20, 0, 0, 0);
+            dry = 0; solid(ringt[p] + (s > 0 ? 8 : 3), ringt[p] + (s > 0 ? 5 : 0), 24, 35, 24, 35, M_YEL + p, 0);
         }
     }
+    dim = 0;
     rev_begin(); solid(326, 270, 14, 20, 14, 20, M_NECK, 0);
 }
 static void neckboard(void)
 {
+    static const u8 wc[4][3] = { {220,40,30}, {40,170,60}, {60,100,230}, {200,200,200} };
     int cx = axx(326), cy = axy(326), x, y, i;
+    for (i = 0; i < 4; i++) wire(cx - 30 + i * 8, cy + 54, cx - 60 + i * 9, cy + 80, 300 + i * 12, 306 + i * 3, 1, wc[i][0], wc[i][1], wc[i][2]);   /* red, green, blue drive and earth */
     for (x = -38; x <= 38; x++) for (y = -58; y <= 58; y++) { int l = 224 - (x + 38) / 2 - (y + 58) / 3; px(cx + x, cy + y - x / 8, 170 * l / 220, 108 * l / 220, 50 * l / 220); }
     for (i = 0; i < 4; i++) for (y = -58; y <= 58; y++) px(cx + 39 + i, cy + y - 5, 80, 46, 20);
     for (i = 0; i < 7; i++) { int yy = cy - 50 + i * 16; line(cx - 34, yy + 4, cx - 18, yy + 2, rgbc(204, 153, 51)); line(cx + 18, yy - 2, cx + 34, yy - 4, rgbc(204, 153, 51)); disc(cx - 34, yy + 4, 2, GRAY(19)); disc(cx + 34, yy - 4, 2, GRAY(19)); }
@@ -339,7 +350,8 @@ static void fingers(int x0, int y0, int x1, int y1)       /* finger and thumb on
 {
     int mx = (x0 + x1) / 2, my = (y0 + y1) / 2, hx, hy;
     hx = clampi(mx + 62, AX + 40, AX1 - 18); hy = clampi(my + 40, AY + 50, AY1 - 30);
-    arm(hx, hy + 6, AX1 + 24, clampi(hy + 60, 0, AY1 + 30));
+    if (hx < 220) arm(hx, hy + 6, hx + 74, AY1 + 34);      /* from below, or it would hide the board */
+    else arm(hx, hy + 6, AX1 + 24, clampi(hy + 60, 0, AY1 + 30));
     caps(hx - 6, hy + 2, hx + 8, hy + 14, 18, SKIN);
     caps(hx - 8, hy + 16, hx - 26, hy + 24, 7, SKIN); caps(hx - 6, hy + 24, hx - 20, hy + 34, 6, SKIN);        /* fingers curled out of the way */
     caps(hx - 8, hy - 8, (x0 + hx) / 2 + 4, (y0 + hy) / 2 - 18, 7, SKIN); caps((x0 + hx) / 2 + 4, (y0 + hy) / 2 - 18, x0 + 5, y0 - 1, 6, SKIN);
@@ -366,11 +378,13 @@ void cu_back_draw(int control, int turn)
         mid_ok = 1; mid_tilt = val[CT_TILT]; for (i = 0; i < 8; i++) mid_st[i] = val[CT_ST0 + i];
     } else put_area(mid);
     rings(control); neckboard();
-    knob(KNX, KNY, val[CT_FOCUS]); knob(KNX, KNY - 0 + 0 * turn, val[CT_FOCUS]);
+    knob(KNX, KNY, val[CT_FOCUS]);
     if (control == CT_HS) { coil(turn); halo(COILX, COILY - 16, 22, 28); grip(COILX, COILY - 34, 96, turn, 240, 236, 220, 1); }
     else if (control == CT_FOCUS) { knob(KNX, KNY, turn); halo(KNX, KNY, 18, 18); fingers(KNX + 10, KNY - 6, KNX + 9, KNY + 8); }
     else if (control == CT_TILT) {
         halo(axx(208), axy(208) - 34, 18, 14);
+        for (i = 0; i < 80; i++) { int a = -104 + i, q; for (q = 0; q < 4; q++) pset(axx(128) + COS(a) * (69 + q) / 127, axy(128) + SIN(a) * (97 + q) / 127, C_SEL); }
+        for (i = 0; i < 9; i++) { int xa = axx(128) + COS(-26) * 70 / 127, ya = axy(128) + SIN(-26) * 98 / 127, xb = axx(128) + COS(-104) * 70 / 127, yb = axy(128) + SIN(-104) * 98 / 127; hline(xa - i, xa + i, ya + 8 - i, C_SEL); vline(xb - 8 + i, yb - i, yb + i, C_SEL); }
         lip(1, 0, &x0, &y0); lip(3, 0, &x1, &y1); fingers(x0 - 4, y0 + yrot, x1 - 4, y1 + yrot);
     }
     else if (control >= CT_PURA && control <= CT_P6S) {
@@ -426,13 +440,26 @@ static void landing(int fx, int fy)
     if (m) { t = m / 127 + ((rx * u + ry * v) >> 15); if (t < 0) t = 0; k = t * 3; land_x = rx * k / m; land_y = ry * k / m; }
     if (magnetized) {
         int du = u - blot_u, dv = v - blot_v, d2 = du * du + dv * dv;
-        if (d2 < 22500) { land_mag = 58 * (22500 - d2) / 22500; land_x += blot_u < 0 ? land_mag : -land_mag; land_y += land_mag / 4; }
+        if (d2 < 22500) { land_mag = 42 * (22500 - d2) / 22500; land_x += land_mag; land_y += land_mag / 4; }
     }
     land_x = clampi(land_x, -90, 90); land_y = clampi(land_y, -90, 90);
 }
 static u8 grain[64 * 64];
 static int soft(int d, int half, int edge) { d = half - iabs(d); return d <= -edge ? 0 : d >= edge ? 256 : (d + edge) * 256 / (2 * edge); }
 /* Fill a disc with lit phosphor. sp = stripe pitch in pixels, q = slot pitch. */
+static void rim(int cx, int cy, int r0, int r1, int mid_)   /* a round metal rim, lit from the upper left */
+{
+    int x, y, d, r, l;
+    for (y = -r1; y <= r1; y++) for (x = -r1; x <= r1; x++) {
+        d = x * x + y * y;
+        if (d < r0 * r0) { if (x < 0) x = -x; continue; }                  /* skip the inside of the ring */
+        if (d > r1 * r1) continue;
+        r = isq((long)d * 256) - r0 * 16; l = (r1 - r0) * 8;
+        l = mid_ - (x * 62 + y * 84) / r1 + 60 - iabs(r - l) * 100 / l;
+        if (l > 235) l += (l - 235) * 2;
+        px(cx + x, cy + y, l, l + 2, l + 12);
+    }
+}
 static void phosphor_disc(int cx, int cy, int R, int sp, int q)
 {
     static short lit[460][3], unl[460]; static u8 own[460], col_[460], sl[2][512];
@@ -449,7 +476,7 @@ static void phosphor_disc(int cx, int cy, int R, int sp, int q)
             if (one && g) continue;
             b = soft(d, sp * 13 / 32, sp / 6 + 1);
             lit[x][c] = (short)(lit[x][c] + stripe * b / 256);           /* a phosphor shines in its own colour, whichever beam hits it */
-            lit[x][g] = (short)(lit[x][g] + b * (256 - stripe) / 256 * 34 / 256 + soft(d, sp / 2, sp) * 14 / 256);
+            lit[x][g] = (short)(lit[x][g] + b * (256 - stripe) / 256 * 56 / 256 + soft(d, sp / 2, sp) * 14 / 256);
         }
         col_[x] = (u8)(((X - sx + tri) / tri) & 1);
     }
@@ -460,7 +487,7 @@ static void phosphor_disc(int cx, int cy, int R, int sp, int q)
     for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
         int dx = x - R, dy = y - R, d = dx * dx + dy * dy, v, w, r, gg, b, c, m, gr, base_;
         if (d > R * R) continue;
-        v = 256 - d / (R * R / 200 + 1); if (d > R * R * 7 / 8) v = v * (R * R - d) / (R * R / 8 + 1);      /* eyepiece vignette */
+        v = 270 - d / (R * R / 120 + 1); if (d > R * R * 7 / 8) v = v * (R * R - d) / (R * R / 8 + 1);      /* eyepiece vignette */
         gr = grain[((cy + y) & 63) * 64 + ((cx + x) & 63)]; w = sl[col_[x]][y] * v / 256 * gr / 256;
         r = gg = b = 0; base_ = unl[x] * v / 256 * gr / 256; c = own[x];
         r = pc[c][0] * base_ / 1800; gg = pc[c][1] * base_ / 1800; b = pc[c][2] * base_ / 1800;           /* the powder in room light */
@@ -470,13 +497,12 @@ static void phosphor_disc(int cx, int cy, int R, int sp, int q)
 }
 void cu_phosphor(int fx, int fy)
 {
-    int cx = 236, cy = 190, R = 154, i, a, h; char t[80]; const char *l2;
+    int cx = 236, cy = 193, R = 153, h; char t[80]; const char *l2;
     clip(AX, AY, AX1, AY1);
     fill(AX, AY, AW, AH, 0);
     landing(fx, fy);
     phosphor_disc(cx, cy, R, 32, 88);
-    for (i = 0; i < 5; i++) circle(cx, cy, R + i, GRAY(i == 0 ? 2 : i == 4 ? 3 : 5 + i));
-    for (a = 0; a < 256; a++) { int l = 90 + (-COS(a) * 60 - SIN(a) * 84) / 100; for (i = 5; i < 9; i++) px(cx + COS(a) * (R + i) / 127, cy + SIN(a) * (R + i) / 127, l, l, l + 12); }
+    rim(cx, cy, R, R + 9, 104);
     /* where on the face */
     box(20, 42, 54, 40, GRAY(12)); fill(21, 43, 52, 38, GRAY(3)); { int mx = 21 + clampi(fx, 0, FW - 1) * 52 / FW, my = 43 + clampi(fy, 0, FH - 1) * 38 / FH; hline(mx - 4, mx + 4, my, C_SEL); vline(mx, my - 4, my + 4, C_SEL); }
     text8(20, 86, "HERE", GRAY(14));
@@ -486,7 +512,7 @@ void cu_phosphor(int fx, int fy)
     if (h < 2) { strcpy(t, "Beams land on their own stripes."); l2 = iabs(land_y) > 8 ? "The error is up and down, along the stripes: no harm." : "Pure colour here."; }
     else {
         sprintf(t, "The red beam is landing 0.%02d mm off: %s", h, land_mag > iabs(land_x) / 2 ? "magnetised mask." : "purity.");
-        l2 = h < 6 ? "Only the sideways part counts, and this is still safe." : land_x > 0 ? "It lights the green stripe next door. Only sideways counts." : "It lights the blue stripe next door. Only sideways counts.";
+        l2 = h < 6 ? "Each stripe is only part lit: dimmer, but the colour is pure." : land_x > 0 ? "It spills on to the green stripe next door." : "It spills on to the blue stripe next door.";
     }
     fill(AX, 358, AW, 26, C_INK); hline(AX, AX1, 358, GRAY(6));
     text8(236 - (int)strlen(t) * 4, 362, t, h < 2 ? C_LEDG : C_AMBER); text8(236 - (int)strlen(l2) * 4, 373, l2, GRAY(17));
@@ -494,15 +520,12 @@ void cu_phosphor(int fx, int fy)
 }
 void cu_loupe_draw(int fx, int fy)
 {
-    int cx = FX + fx, cy = FY + fy, R = 56, a, i;
+    int cx = FX + fx, cy = FY + fy, R = 56, a;
     clip(AX, AY, AX1, AY1);
     landing(fx, fy);
     caps(cx + 45, cy + 45, cx + 54, cy + 54, 6, 200, 206, 216); caps(cx + 58, cy + 58, cx + 104, cy + 104, 9, 70, 40, 26);
     phosphor_disc(cx, cy, R - 4, 10, 26);
-    for (i = 0; i < 6; i++) for (a = 0; a < 1024; a++) {
-        int s = SIN(a >> 2), c = COS(a >> 2), l = 130 + (-c * 70 - s * 90) / 127 + (i == 2 ? 60 : i == 5 || i == 0 ? -70 : 0);
-        px(cx + c * (R - 4 + i) / 127, cy + s * (R - 4 + i) / 127, l, l + 4, l + 14);
-    }
+    rim(cx, cy, R - 4, R + 3, 150);
     for (a = 150; a < 176; a++) px(cx + COS(a) * 44 / 127, cy + SIN(a) * 44 / 127, 255, 255, 255);     /* the window, reflected */
     unclip();
 }

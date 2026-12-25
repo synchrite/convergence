@@ -197,6 +197,7 @@ static void setup_job(u32 m)
 
 /* ---------------- the bench ---------------- */
 static int sel, grp, face_dirty, panel_dirty, hints, inspects, strip_sel;
+static int returns;               /* times Ed turned the set back at the door */
 static int bview, loupe;         /* view: 0 the face, 1 from behind with a mirror, 2 the phosphor under a microscope; loupe on the glass */
 /* Only the controls a job needs are put on the panel, in one list. grp is 0 for that list, G_STRIP for the strips. */
 static int clist[NCTL], ncl, has_strips;
@@ -304,7 +305,7 @@ static void draw_panel(void)
     restore(PX, PY, PW, PH);
     panel(PX, PY, PW, PH);
     fill(PX + 4, PY + 4, PW - 8, 18, C_INK);
-    text(PX + 8, PY + 5, grp == G_STRIP ? grpname[G_STRIP] : "THIS JOB'S CONTROLS", C_AMBER);
+    text(PX + 8, PY + 5, grp == G_STRIP ? grpname[G_STRIP] : "ON THIS JOB", C_AMBER);
     if (grp == G_STRIP) {
         yoke_diagram(PX + PW / 2, PY + 120);
         text8(PX + 8, PY + 232, "UP/DOWN:  position", GRAY(14));
@@ -396,7 +397,7 @@ static void mirror_draw(int x, int y)
     fill(x - 7, y - 7, MIW + 14, MIH + 14, rgbc(60, 40, 24)); for (i = 0; i < 3; i++) bevel(x - 7 + i, y - 7 + i, MIW + 14 - 2 * i, MIH + 14 - 2 * i, rgbc(190, 140, 80), rgbc(70, 45, 25));
     if (mirbuf) for (j = 0; j < MIH; j++) memcpy(back + (u32)(y + j) * SW + x, mirbuf + (u32)j * MIW, MIW);
     for (i = 0; i < 22; i++) addline(x + 8 + i, y + 2, x + 2, y + 8 + i, 26, 30, 36);
-    text8(x, y + MIH + 10, "MIRROR (REVERSED)", GRAY(16));
+    fill(x, y + MIH - 10, 76, 10, C_INK); text8(x + 2, y + MIH - 9, "IN MIRROR", GRAY(17));
 }
 static void draw_face_part(int full)
 {
@@ -485,24 +486,25 @@ static int report(int secs)
     for (g = 0; g < NGRP; g++) if (!grp_ok(g)) pass = 0;
     score = tot ? 1000 * ok / tot : 1000;
     if (secs > par) score -= (secs - par) * 2;
-    score -= hints * 50 + inspects * 15;
+    score -= hints * 50 + inspects * 15 + returns * 100;
     if (pass && secs <= par) score += 250;
     score = score * (2 + diff) / 2;
     if (score < 0) score = 0;
-    if (pass) st = 1 + (secs <= par) + (secs <= par && hints == 0);
+    if (pass) { st = 3 - (secs > par) - (hints + returns > 0); if (st < 1) st = 1; }
     workshop();
     fill(54, 44, 540, 400, 0); fill(50, 40, 540, 400, C_BEIGE0 + 6); bevel(50, 40, 540, 400, C_WHITE, C_BEIGE0 + 2);
     textbig(248, 56, "JOB SHEET", C_INK, 2); hline(70, 570, 96, C_INK);
     text(70, 104, jobtitle, C_INK);
     for (g = 0; g < NGRP; g++) {
         int good = grp_ok(g);
+        if (good && !grp_used(g)) continue;
         sprintf(t, "%-20s %s", grpname[g], good ? "PASS" : "FAIL");
         text(70, y, t, good ? rgbc(0, 110, 0) : rgbc(190, 0, 0)); y += 18;
         if (!good) { text8(78, y, fail[g], C_INK); y += 14; }
     }
     y += 8;
     sprintf(t, "Time %d:%02d   par %d:%02d", secs / 60, secs % 60, par / 60, par % 60); text(70, y, t, C_INK); y += 18;
-    sprintf(t, "Hints %d   Inspections %d   Level %s", hints, inspects, diffname[diff]); text(70, y, t, C_INK); y += 18;
+    sprintf(t, "Hints %d   Inspections %d   Turned back %d   Level %s", hints, inspects, returns, diffname[diff]); text(70, y, t, C_INK); y += 18;
     sprintf(t, "SCORE %d", score); textbig(70, y + 6, t, C_INK, 2);
     for (i = 0; i < 3; i++) star(330 + i * 34, y + 22, i < st);
     /* rubber stamp */
@@ -567,7 +569,7 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
     int k, lastsec = -1; u32 lastmsg = 0;
     setup_job(mask);
     jobtitle = title; par = partime; pattern = startpat;
-    build_list(); bview = loupe = 0; last_view = -1; hints = inspects = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
+    build_list(); bview = loupe = 0; last_view = -1; hints = inspects = returns = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
     workshop(); bezel(); cache_bg();
     snd_song(SONG_BENCH);
     t_start = ms_now(); face_dirty = panel_dirty = 1;
@@ -608,7 +610,16 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
         else if (k == 'm' || k == 'M') { snd_music_on ^= 1; snd_song(SONG_NONE); snd_song(SONG_BENCH); say(snd_music_on ? "Music on." : "Music off."); }
         else if (k == K_F12) { vid_shot("BENCH.BMP"); say("Saved BENCH.BMP."); }
         else if (k == K_ENTER) {
-            if (confirm("Ship it to the customer?")) { int g, ok = 1; for (g = 0; g < NGRP; g++) if (!grp_ok(g)) ok = 0; if (ok) on_air(); return report(s); }
+            int g, bad = -1;
+            static const char *back_line[NGRP] = { "Ed, at the door: \"The picture does not sit right yet. Look at the edges of the grid.\"",
+                "Ed, at the door: \"Soft, or the blacks are wrong. Try the PLUGE pattern, F5.\"",
+                "Ed, at the door: \"The colours are wrong in the middle. Red field, then crosshatch.\"",
+                "Ed, at the door: \"Fringes at the edge still. A strip, nearest the bad part.\"" };
+            for (g = NGRP - 1; g >= 0; g--) if (!grp_ok(g)) bad = g;
+            if (confirm("Ship it to the customer?")) {
+                if (bad < 0) { on_air(); return report(s); }
+                returns++; snd_sfx(SFX_BUZZ); say(back_line[bad]);      /* not the end of the job: back to the bench, one star lighter */
+            }
             face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel();
         }
     }

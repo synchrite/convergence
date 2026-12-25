@@ -562,3 +562,21 @@ real experience of adjusting convergence.
   mentor's page in service-manual style, with numbered steps and a figure.
 - Still to build: workbench close-up and phosphor zoom, open shop, and a
   fault-finding chapter with meter and scope.
+
+## 2026-12-25: the year, the workbench, faults and the open shop
+
+Owner's direction: build the rest of the plan in `docs/CAMPAIGN.md` quickly and
+fix problems later.
+
+- The year: 22 steps in seven chapters (sixteen alignment jobs, six electronic
+  faults), shown as tickets on a pegboard. Six alignment jobs are new. Older
+  save files are carried over to the matching steps.
+- Service bench: a view from behind the set with the right tool on the right
+  part and the picture in a mirror (B), a loupe (Z) and a microscope on the
+  phosphor (X). A control that comes into tolerance sounds a chime. A mended
+  set shows the shop's own test card.
+- Fault finding, the open shop, customers and story, ray-traced pictures and
+  new music are separate modules; `docs/CAMPAIGN.md` lists them.
+- Fixed: a job with only a magnetised mask opened on the strips panel.
+- `tools/host/`: runs the game's own C on an ordinary machine with a key script
+  and the address sanitiser, and saves the screens.

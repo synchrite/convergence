@@ -20,24 +20,39 @@ Switches: `/BANK` (force bank switching), `/NOSOUND`, `/NOSB`, `/NOADLIB`,
 
 ## What is in it
 
-**Career: the repair queue.** Ten customers' monitors. Each job puts only the
-controls it needs on the panel, in one list: one control on the first two
-jobs, two on most, five steps on the last. The controls are those a technician
-has: geometry (size, centre, tilt, pincushion, trapezoid), focus and black
-level, degauss, the purity, four-pole and six-pole ring pairs, and magnetic
-strips under the yoke for the edges.
+**The year 1982.** You are the apprentice in Ed's repair shop. Twenty-two
+tickets hang on a pegboard, in seven chapters: geometry, picture, purity,
+static convergence, dynamic convergence, faults, and the exam. The small screen
+on each ticket shows the complaint; once the set is mended it shows colour
+bars. A customer brings each set in, Ed says what to look for, and the first
+job of a chapter opens with his page from the service manual.
 
-Five test patterns on the simulated set (F1 to F5): crosshatch, dots, red
-field, white field, PLUGE. Each fault only shows on the pattern a technician
-would use to find it. The instructor box explains the selected control: what
-it is on a real monitor, and how to set it.
+**The service bench** (sixteen alignment jobs). The customer's monitor, with
+only the controls the job needs. Four ways to look at it:
 
-Scoring: accuracy, time against par, hints used. Three levels: Apprentice (a
-pass lamp on every control), Journeyman (press I to inspect, at a cost),
-Master (no lamps, no beam display). Stars and progress are saved in
-`CONVERGE.SAV`.
+| Key | View |
+|---|---|
+| (start) | The face, with a crosshatch, dots, red field, white field or PLUGE pattern (F1 to F5) |
+| B | Behind the set: the right tool on the part you are turning, the picture in a mirror |
+| Z | A loupe on the glass, moved with 8 2 4 6 |
+| X | That place under a microscope: the phosphor stripes, the slots of the mask, and where each beam lands |
 
-**Free bench.** A random set of faults.
+Up and Down choose a control, Left and Right turn it, D degausses, H hints,
+Enter ships the set.
+
+**Fault finding** (six electronic faults). A sick set on the bench, a meter, an
+oscilloscope and a service sheet. Arrow keys move the probe, M is the meter, O
+the scope, P the mains switch, C discharges the tube, R replaces the part under
+the cursor, Tab opens the service sheet. A wrong part costs a star, not the job.
+
+**The open shop.** After the year the shop is yours: sets come in at random,
+and what you earn buys tools, parts and help.
+
+Three levels, set in Setup: Apprentice (pass lamps), Journeyman (press I to
+inspect, at a cost), Master (no lamps). Progress is saved in `CONVERGE.SAV`;
+saves from older versions are carried over.
+
+**Free bench.** A random set of alignment faults.
 
 **Test patterns for your monitor.** Twelve full-screen patterns for the real CRT
 attached to the PC, at 640x480, 800x600 or 1024x768 where the card offers
