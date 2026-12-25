@@ -580,3 +580,12 @@ fix problems later.
 - Fixed: a job with only a magnetised mask opened on the strips panel.
 - `tools/host/`: runs the game's own C on an ordinary machine with a key script
   and the address sanitiser, and saves the screens.
+- Three ray-traced pictures (title, shop at night, counter), each with its own
+  palette, packed into the program (`tools/render_scenes.py`).
+- Four songs: title, bench, shop at night, fault finding. Checked by
+  calculation only; nobody has listened to them yet.
+- State at this entry: the source compiles with gcc and runs in the host test
+  layer (random keys under the address sanitiser; every electronic fault solved
+  by script). `CONVERGE.EXE` and the page still hold the build of 2026-11-26,
+  because Open Watcom has to be installed again. Speed on a 486 has not been
+  measured for the new screens.

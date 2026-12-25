@@ -63,10 +63,11 @@ static void present(void) { vid_vsync(); vid_present(); }
 static int title_scene;            /* the title picture, with its own palette, is on the screen */
 static int sc_r, sc_b;
 static void end_scene(void) { if (title_scene) { title_scene = 0; scene_leave(); } }
-static void shade(int x, int y, int w, int h)     /* darken a box: ink over three pixels in four */
+static void shade(int x, int y, int w, int h)     /* darken a box of the picture to a quarter: a table of the nearest darker colours */
 {
-    int i, j;
-    for (j = y; j < y + h; j++) for (i = x; i < x + w; i++) if ((i | j) & 1) back[(u32)j * SW + i] = C_INK;
+    static u8 dk[256]; int i, j;
+    for (i = 0; i < 256; i++) dk[i] = (u8)(i < 216 ? scene_rgb(pal[i * 3], pal[i * 3 + 1], pal[i * 3 + 2]) : C_INK);     /* 6-bit values taken as 8-bit: a quarter */
+    for (j = y; j < y + h; j++) { u8 *p = back + (u32)j * SW + x; for (i = 0; i < w; i++) p[i] = dk[p[i]]; }
 }
 static void logo(int d)
 {
@@ -727,11 +728,25 @@ static void board_draw(int cur)
     } else { text(20, 411, "Not in yet", C_AMBER); text8(20, 430, "Finish the ticket before it and this one comes in.", C_WHITE); }
     text8(20, 460, "Arrow keys choose a ticket    ENTER  open it    ESC  back", C_SEL);
 }
+/* a picture with two lines under it, until a key or five seconds */
+static void interlude(int id, const char *a, const char *b)
+{
+    u32 t0;
+    unclip(); fill(0, 0, SW, SH, GRAY(0)); vid_present();
+    if (scene_load(id)) return;
+    fill(0, 392, SW, 88, C_INK); hline(0, SW - 1, 392, C_AMBER);
+    textc(320, 408, a, C_AMBER); textc(320, 434, b, C_WHITE);
+    pal_apply(0, 7); vid_vsync(); vid_present(); pal_fade(0, 64);
+    for (t0 = ms_now(); ms_now() - t0 < 5000; ) { int k = key_get(); if (k == K_F12) vid_shot("PICTURE.BMP"); else if (k) break; vid_vsync(); }
+    pal_fade(64, 0); scene_leave();
+}
 static void career(void)
 {
     int cur = 0, k, i, st, r, c, tot; char t[80];
     for (i = 0; i < NSTEP; i++) if (stars[i]) cur = i + 1 < NSTEP ? i + 1 : i;
-    snd_song(SONG_SHOP); board_draw(-1);
+    snd_song(SONG_SHOP);
+    interlude(SCN_SHOP, "1982. ED'S SHOP, AFTER DARK.", stars[0] ? "The kettle is on. There are tickets on the board." : "You start tonight. Ed says the first one is easy. Ed always says that.");
+    board_draw(-1);
     for (;;) {
         board_draw(cur); present();
         k = key_wait();
@@ -804,7 +819,7 @@ void game_main(void)
         if (s == 1 && !stars[NSTEP - 1] && !auto_mode && !confirm("Year not finished. Open anyway?")) continue;
         end_scene();
         if (s == 0) career();
-        else if (s == 1) { snd_song(SONG_SHOP); open_shop(diff); save(); }
+        else if (s == 1) { snd_song(SONG_SHOP); interlude(SCN_COUNTER, "THE SHOP IS YOURS.", "Turn the sign round. Somebody is already at the door."); open_shop(diff); save(); }
         else if (s == 2) freebench();
         else if (s == 3) testpatterns();
         else if (s == 4) handbook_view();
