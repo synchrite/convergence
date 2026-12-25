@@ -121,8 +121,7 @@ int scene_load(int id)
     pal_apply(0, 7);                    /* dark while the picture goes to the screen: the old one must not show in new colours */
     memcpy(pal, id == SCN_TITLE ? scn_title_pal : id == SCN_SHOP ? scn_shop_pal : scn_counter_pal, NCOL * 3);
     shown = id;
-    vid_invalidate(); vid_present();
-    pal_fade(0, 64);                    /* comes up like a tube warming; ends with pal_apply(64, 7) */
+    vid_invalidate();                   /* the caller draws on top, presents, and brings the light up with pal_fade(0, 64) */
     return 0;
 }
 

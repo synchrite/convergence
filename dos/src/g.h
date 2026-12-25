@@ -87,7 +87,7 @@ void story_after(int step, int stars);               /* the customer collects th
 void year_end(int stars_got, int stars_max);         /* the end of the year */
 
 /* scenes.c: pre-rendered pictures. Colours 0..215 are the picture's own palette while one is shown. */
-int  scene_load(int id);                       /* unpack picture id into back; sets the palette. 0 = ok, 1 = no such picture */
+int  scene_load(int id);                       /* unpack picture id into back and leave the screen dark: draw, present, pal_fade(0, 64). 0 = ok, 1 = no such picture */
 void scene_leave(void);                        /* put the normal palette back (call before drawing anything else) */
 int  scene_rgb(int r, int g, int b);           /* nearest colour in the picture's palette, for drawing on top */
 enum { SCN_TITLE, SCN_SHOP, SCN_COUNTER, NSCENE };

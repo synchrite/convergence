@@ -398,14 +398,14 @@ def meter_scale():
     d.arc([cx - 134, cy - 134, cx + 134, cy + 134], 212, 328, fill=(170, 20, 10), width=4); a = math.radians(287); d.line([cx, cy, cx + 186 * math.cos(a), cy + 186 * math.sin(a)], fill=(120, 6, 4), width=5)
     d.text((cx, h * .80), 'VOLTS', fill=(30, 14, 6), font=ImageFont.load_default(20), anchor='mm'); y, x = np.mgrid[0:h, 0:w]
     a = (np.asarray(im.filter(ImageFilter.GaussianBlur(.7))).astype(F) / 255) ** 2.2; return a * (1.15 - .55 * np.hypot((x / w - .5) * 1.5, y / h - .75))[..., None].clip(.2, 1.2).astype(F)
-def city(w=960, h=720, seed=5, top=.45, n=130, drops=1100, glow=(1, 1, 1), low=.92, calmto=.3):
+def city(w=960, h=720, seed=5, top=.45, n=130, drops=1100, glow=(1, 1, 1), low=.92, calmto=.3, rmax=21):
     """A wet window on a night street: blurred lights seen through drops and runs of water."""
     rng = np.random.default_rng(seed); y, x = np.mgrid[0:h, 0:w].astype(F); v = y / h; im = np.array((.004, .010, .019), F) + sstep(.15, .95, v)[..., None] * np.array((.018, .04, .055), F)
     for i in range(26):                                                       # houses
         cx = rng.random() * w; bw = 30 + rng.random() * 60; ty = (top + .02 + rng.random() * .3) * h; m = sstep(ty - 8, ty + 8, y) * sstep(cx - bw - 7, cx - bw + 7, x) * sstep(cx + bw + 7, cx + bw - 7, x); im = im * (1 - .45 * m[..., None]) + m[..., None] * np.array((.004, .007, .010), F)
-    cols = [(1, .50, .10), (1, .62, .22), (1, .38, .06), (1, .10, .04), (.10, .85, .70), (.16, .70, 1), (1, .82, .55), (.95, .12, .42)]; pr = np.array([.24, .2, .12, .11, .11, .09, .09, .04])
+    cols = [(1, .50, .10), (1, .62, .22), (1, .38, .06), (1, .10, .04), (.10, .85, .70), (.16, .70, 1), (1, .82, .55), (.95, .12, .42)]; pr = np.array([.27, .2, .14, .12, .12, .10, .04, .01])
     for i in range(n):
-        r = 7 + 21 * rng.random() ** 1.6; cx = rng.random() * w; cy = (top + (low - top) * rng.beta(2.0, 1.7)) * h; c = np.array(cols[rng.choice(8, p=pr / pr.sum())], F) * (.10 + .75 * rng.random() ** 2.2)
+        r = 5 + rmax * rng.random() ** 1.8; cx = rng.random() * w; cy = (top + (low - top) * rng.beta(2.0, 1.7)) * h; c = np.array(cols[rng.choice(8, p=pr / pr.sum())], F) * (.06 + .70 * rng.random() ** 2.4)
         x0, x1, y0, y1 = max(int(cx - r - 3), 0), int(cx + r + 4), max(int(cy - r - 3), 0), int(cy + r + 4); X, Y = x[y0:y1, x0:x1], y[y0:y1, x0:x1]; d = np.hypot(X - cx, Y - cy); im[y0:y1, x0:x1] += (np.clip((r - d) / 2.5 + .5, 0, 1) * (.65 + .45 * (d / r) ** 3))[..., None] * c
     H = np.zeros((h, w), F)
     def drop(cx, cy, r, sy=1.):
@@ -422,12 +422,12 @@ def city(w=960, h=720, seed=5, top=.45, n=130, drops=1100, glow=(1, 1, 1), low=.
 
 # ------------------------------------------------------------------ things
 def glass_mat(S, img, gain, nee=1): return S.mat((.012, .013, .014), .045, .02, tex=shown(img, gain), nee=nee)
-def tv(S, pos, yaw, W, H, D, cab, img, gain, a, b, panel=1.1, light=1., knob=None, mask=None, legs=.12, detail=1, ears=0, trim=None, wide=5):
+def tv(S, pos, yaw, W, H, D, cab, img, gain, a, b, panel=1.1, light=1., knob=None, mask=None, legs=.12, detail=1, ears=0, trim=None, wide=5, rail=0):
     """A table set. Front at local z = D / 2, foot at y = 0; the controls to the right of the tube."""
-    g = S.group(pos, yaw); z = D / 2; t = .17 * min(W, H) / 3; cy = legs + (H - legs) / 2; hh = (H - legs) / 2; cx = -panel / 2; mask = S.dark if mask is None else mask; knob = S.steel if knob is None else knob
+    g = S.group(pos, yaw); z = D / 2; t = rail or .17 * min(W, H) / 3; cy = legs + (H - legs) / 2; hh = (H - legs) / 2; cx = -panel / 2; mask = S.dark if mask is None else mask; knob = S.steel if knob is None else knob
     g.box((0, cy, -.14), (W / 2, hh, z - .14), cab, .07)
     for s in (-1, 1): g.box((s * (W / 2 - t), cy, z - .12), (t, hh, .15), cab, .06); g.box((0, cy + s * (hh - t), z - .12), (W / 2 - 2 * t, t, .15), cab, .06); g.box((s * W * .36, legs / 2, 0), (.14, legs / 2 + .01, z * .75), S.dark, .02)
-    R = 4 * a; dz = R - math.sqrt(R * R - a * a - b * b); g.box((0, cy, z - .24), (W / 2 - 2 * t, hh - 2 * t, .1), mask, .02); m = glass_mat(S, img, gain, 1 if light else 0); g.add(Glass((cx, cy, z - .13 + dz), a, b, R, wide), m)
+    R = 6 * a; dz = R - math.sqrt(R * R - a * a - b * b); g.box((0, cy, z - .24), (W / 2 - 2 * t, hh - 2 * t, .1), mask, .02); m = glass_mat(S, img, gain, 1 if light else 0); g.add(Glass((cx, cy, z - .13 + dz), a, b, R, wide), m)
     if light: S.rect(g, (cx, cy, z - .12 + dz), (a * .97, 0, 0), (0, b * .97, 0), (0, 0, 1), img=img, gain=gain * light)
     if detail:
         for s in (-1, 1): g.box((cx + s * (a + .10), cy, z - .10), (.028, b + .10, .05), S.gold, .01); g.box((cx, cy + s * (b + .10), z - .10), (a + .12, .028, .05), S.gold, .01)
@@ -466,14 +466,14 @@ def title():
     S = Scene(); basics(S); S.eye, S.tgt, S.fov = (-.35, 1.62, 7.9), (-.12, 2.72, 0), 44; S.expo = 1.25; S.amb = A3(.004, .007, .010)
     bench = S.mat((.2, .1, .05), .05, .2, tex=wood((.050, .022, .010), (.21, .098, .042), rough=.13, plank=2.1)); wall = S.mat((.05, .06, .07), .0, .8, tex=mottle((.050, .062, .070)))
     g = S.group(); g.box((0, -.3, 1), (16, .3, 7.2), bench, .05); g.box((0, 4, -7.4), (18, 9, .2), wall)
-    img = city(1200, 800, 5, top=.27, n=300, low=.74, drops=1700, calmto=.34); w = S.group((0, 3.6, -6.9)); wn = S.mat((.01, .012, .014), .04, .04, tex=shown(img, 1.5), nee=1); w.box((0, 0, 0), (10.5, 7, .03), wn, .001); S.rect(w, (0, 0, .05), (10.4, 0, 0), (0, 6.9, 0), (0, 0, 1), img=img, gain=6)
+    img = city(1200, 800, 5, top=.285, n=620, low=.76, drops=1500, calmto=.36, rmax=15); w = S.group((0, 3.6, -6.9)); wn = S.mat((.01, .012, .014), .04, .04, tex=shown(img, 1.5), nee=1); w.box((0, 0, 0), (10.5, 7, .03), wn, .001); S.rect(w, (0, 0, .05), (10.4, 0, 0), (0, 6.9, 0), (0, 0, 1), img=img, gain=6)
     fr = S.mat((.035, .03, .027), .04, .4)
     for x in (-10.5, -5.1, 5.1, 10.5): w.box((x, 0, .14), (.17, 7, .16), fr)
     w.box((0, -6.2, .3), (10.7, .15, .5), fr)
-    tv(S, (.42, 0, -2.0), 3.5, 6.6, 4.12, 4.0, S.walnut, card(), 1.2, 2.24, 1.66, panel=1.16, light=5.)
+    tv(S, (.42, 0, -2.0), 3.5, 6.6, 4.12, 4.0, S.walnut, card(), 1.2, 2.22, 1.61, panel=1.16, light=5., rail=.13)
     red = taped(S, 1, 1.42)
     c = S.group((-3.62, .02, 1.05), 24, -12); c.add(torus((0, 1.42, 0), 1.24, .18, 2), red); c.box((0, 2.86, 0), (.30, .13, .2), S.dark, .06); c.add(tube(spline([(.1, 2.9, -.1), (.8, 2.7, -.7), (1.1, 1.5, -1.1), (.7, .2, -.9), (-.6, .06, -.5), (-1.6, .06, -.2)], 5), .06), S.dark)
-    m = S.group((1.92, .02, 2.55), -14, -13); bake = S.mat((.045, .014, .012), .05, .18); m.box((0, .86, 0), (.70, .86, .3), bake, .1); ms = S.mat((.1, .06, .03), .05, .06, tex=shown(meter_scale(), 1.55), nee=1); m.box((0, 1.14, .3), (.58, .38, .03), ms, .02); S.rect(m, (0, 1.14, .35), (.56, 0, 0), (0, .36, 0), (0, 0, 1), rgb=(1, .5, .13), gain=1.3)
+    m = S.group((1.92, .02, 2.55), -14, -13); bake = S.mat((.045, .014, .012), .05, .18); m.box((0, .86, 0), (.70, .86, .3), bake, .1); ms = S.mat((.1, .06, .03), .05, .06, tex=shown(meter_scale() * np.array((1, .86, .7), F), 1.25), nee=1); m.box((0, 1.14, .3), (.58, .38, .03), ms, .02); S.rect(m, (0, 1.14, .35), (.56, 0, 0), (0, .36, 0), (0, 0, 1), rgb=(1, .5, .13), gain=1.3)
     for a, b, h, v in ((0, 1.545, .61, .03), (0, .735, .61, .03)): m.box((a, b, .33), (h, v, .04), S.steel, .02)
     for s in (-1, 1): m.box((s * .6, 1.14, .33), (.03, .42, .04), S.steel, .02); m.add(Cyl((s * .47, .22, .34), .09, .1, 2), S.mat((.5, .03, .02) if s > 0 else (.02, .02, .02), .05, .2))
     m.add(Cyl((0, .42, .34), .24, .09, 2), S.dark); m.box((0, .50, .45), (.03, .14, .02), S.steel, .01)
@@ -514,13 +514,13 @@ def shop():
             if cb is not None: x = cb + .2; continue
             tv(S, (4.3 + x + W / 2, y, -8.0 + .15 * rng.random()), (rng.random() - .5) * 16, W, H, 1.7, cabs[(n * 4 + row) % 9], im, gn, a, b, panel=pn, light=0, legs=.06, detail=0, wide=4 + n % 3, ears=0 if n % 5 or row == 2 and H > 1.6 else .8); x += W + .18 + .3 * rng.random(); n += 1
     # the open set: picture tube, yoke, chassis and glowing valves, no cabinet
-    P = (2.55, .02, -.1); Y = -46; o = S.group(P, Y); o.box((0, .16, -.35), (2.15, .16, 1.75), S.mat((.42, .43, .40), 0, .38, 1), .03); im = card(512, 384, .02); gm = glass_mat(S, im, 1.25); o.add(Glass((0, 1.98, 1.42), 1.92, 1.46, 7.4, 5), gm); S.rect(o, (0, 1.98, 1.44), (1.86, 0, 0), (0, 1.42, 0), (0, 0, 1), img=im, gain=8)
+    P = (2.35, .02, .0); Y = -50; o = S.group(P, Y); o.box((0, .16, -.75), (2.1, .16, 2.15), S.mat((.42, .43, .40), 0, .38, 1), .03); im = card(512, 384, .02); gm = glass_mat(S, im, 1.25); o.add(Glass((0, 1.98, 1.42), 1.92, 1.46, 7.4, 5), gm); S.rect(o, (0, 1.98, 1.44), (1.86, 0, 0), (0, 1.42, 0), (0, 0, 1), img=im, gain=8)
     o.box((0, 1.98, .98), (1.98, 1.52, .13), S.mat((.10, .10, .11), .05, .3), .1); o.box((0, 1.98, .83), (2.04, 1.58, .06), S.steel, .03)
-    f = S.group(o.world((0, 1.98, .8))[:, 0], Y, -90); f.add(Cone((0, 0, 0), 0, 1.35, 1.75, .42), S.mat((.030, .030, .034), .06, .2)); f.add(torus((0, 1.36, 0), .46, .2, 1), S.copper); f.add(torus((0, 1.62, 0), .36, .17, 1), S.copper); f.add(Cyl((0, 2.2, 0), .16, .75, 1), S.mat((.10, .12, .13), .08, .08)); f.add(Cyl((0, 2.95, 0), .22, .12, 1), S.dark)
-    pcb = S.mat((.08, .12, .05), .05, .3, tex=lambda p, q, n: dict(alb=np.where(vnoise(p[0] * 3.1, p[1] * 9, p[2] * 5) > .62, A3(.42, .25, .11), A3(.13, .085, .035)))); o.box((2.08, 1.05, -.75), (.05, .80, 1.25), pcb, .01)
-    for z, h, c in ((-1.7, .3, (.5, .08, .03)), (-1.35, .22, (.05, .12, .4)), (.25, .26, (.5, .36, .08)), (-.95, .16, (.1, .3, .12)), (-.1, .18, (.55, .5, .4))): o.add(Cyl((2.24, .62 + h, z), .11, h, 1), S.mat(c, .05, .3))
-    for x, z, k in ((1.62, -.45, 1.), (1.62, -1.15, .8), (1.05, -1.65, .9), (.35, -1.75, .7)): valve(S, o, x, .32, z, k=k)
-    o.box((-1.35, .85, -1.2), (.42, .5, .42), S.mat((.10, .10, .11), .05, .4), .04); S.ball(o.world((2.9, 1.15, -.7))[:, 0], .30, (30, 9.5, 1.7))
+    f = S.group(o.world((0, 1.98, .8))[:, 0], Y, -90); f.add(Cone((0, 0, 0), 0, 1.35, 1.75, .42), S.mat((.23, .22, .22), .06, .28)); f.add(torus((0, 1.36, 0), .46, .2, 1), S.copper); f.add(torus((0, 1.62, 0), .36, .17, 1), S.copper); f.add(Cyl((0, 2.2, 0), .16, .75, 1), S.mat((.10, .12, .13), .08, .08)); f.add(Cyl((0, 2.95, 0), .22, .12, 1), S.dark)
+    pcb = S.mat((.08, .12, .05), .05, .3, tex=lambda p, q, n: dict(alb=np.where(vnoise(p[0] * 4.1, p[1] * 9, p[2] * 5) > .60, A3(.45, .27, .12), A3(.10, .13, .05)))); o.box((1.25, .37, -.95), (.80, .035, 1.8), pcb, .01)
+    for z, h, c in ((.55, .16, (.5, .08, .03)), (.28, .13, (.05, .12, .4)), (-.62, .15, (.5, .36, .08)), (-1.42, .14, (.1, .3, .12)), (-2.45, .2, (.55, .5, .4))): o.add(Cyl((1.86, .40 + h, z), .10, h, 1), S.mat(c, .05, .3))
+    for x, z, k, h in ((1.55, -.18, 1., .46), (1.55, -1.02, .9, .46), (1.50, -1.92, 1., .58), (.70, -2.35, .8, .5)): valve(S, o, x, .40, z, r=.19, h=h, k=k * .8)
+    o.box((-.9, .9, -2.3), (.5, .55, .45), S.mat((.10, .10, .11), .05, .4), .04); o.add(tube(spline([(.3, 3.05, .1), (.9, 3.3, -.5), (1.35, 2.5, -1.3), (1.0, 1.3, -2.2), (.2, .9, -2.4)], 5), .045), S.mat((.5, .03, .02), .05, .3)); S.ball(o.world((2.5, 1.35, -.9))[:, 0], .30, (26, 8.6, 1.6)); S.ball(o.world((3.6, 4.6, -2.6))[:, 0], .5, (3.5, 8, 10))
     # the rest of the bench
     sc = S.group((-4.9, .02, -.75), 17); sc.box((0, .95, 0), (1.45, .95, 1.2), S.mat((.16, .19, .20), .05, .32), .08); y, x = np.mgrid[0:160, 0:200].astype(F); tr = np.exp(-((y - 80 - 42 * np.sin(x / 200 * 4 * math.pi) * np.exp(-((x % 100) / 70))) / 2.6) ** 2) * 2.4 + .035 + .06 * ((x % 25 < 1.2) | (y % 20 < 1.2)); si = tr[..., None] * np.array((.16, 1, .42), F); m = glass_mat(S, si, 1.2); sc.add(Glass((-.42, 1.02, 1.32), .78, .62, 5, 6), m); S.rect(sc, (-.42, 1.02, 1.34), (.7, 0, 0), (0, .55, 0), (0, 0, 1), rgb=(.03, .20, .09), gain=9); sc.box((-.42, 1.02, 1.2), (.9, .74, .06), S.dark, .03)
     for i in range(6): sc.add(Cyl((.72 + .44 * (i % 2), 1.5 - .5 * (i // 2), 1.24), .14, .1, 2), S.steel if i % 3 else S.dark)
@@ -533,7 +533,7 @@ def shop():
     S.dim = lambda x, y: 1 - .62 * sstep(.68, .80, y); return S.done()
 
 def counter():
-    S = Scene(); basics(S); S.eye, S.tgt, S.fov = (.1, 2.75, 11), (0, 1.15, -6), 44; S.expo = 1.3; S.amb = A3(.005, .006, .007)
+    S = Scene(); basics(S); S.eye, S.tgt, S.fov = (.1, 2.75, 11), (0, .42, -6), 44; S.expo = 1.45; S.amb = A3(.005, .006, .007)
     top = S.mat((.2, .1, .05), .05, .2, tex=wood((.070, .028, .012), (.29, .130, .052), rough=.12, plank=1.3)); front = S.mat((.05, .03, .02), .03, .4, tex=wood((.024, .011, .005), (.080, .036, .015))); wall = S.mat((.05, .06, .07), 0, .8, tex=mottle((.085, .100, .085), .25))
     g = S.group(); g.box((0, -.2, 0), (13, .2, 1.9), top, .07); g.box((0, -5, 1.2), (13, 4.6, .3), front)
     for x in (-10, -6, -2, 2, 6, 10): g.box((x, -2.5, 1.52), (1.75, 1.7, .05), front, .08)
@@ -681,7 +681,7 @@ def main():
     for name in a.names or list(SCENES):
         W = a.size or (320 if a.draft else 640); H = W * 3 // 4; f = os.path.join(a.cache, f'{name}_{W}.npz')
         if a.requant and os.path.exists(f): b = dict(np.load(f))
-        else: b = render(name, W, H, a.spp or (12 if a.draft else 48)); np.savez(f, **b)
+        else: b = render(name, W, H, a.spp or (12 if a.draft else 40)); np.savez(f, **b)
         t0 = time.time(); c = develop(name, b).transpose(1, 2, 0); out = pathlib.Path(a.out or a.cache); im = Image.fromarray((c * 255 + .5).astype(np.uint8)); im.save(out / f'{name}_full.png')
         if a.draft: print(f'{name}: developed in {time.time() - t0:.0f} s, {out}/{name}_full.png'); continue
         if W != 640: c = np.asarray(im.resize((640, 480), Image.LANCZOS)).astype(F) / 255
