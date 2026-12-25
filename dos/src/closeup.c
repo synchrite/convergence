@@ -19,7 +19,7 @@ static int isq(long n) { long r = 0, b = 1L << 24; while (b > n) b >>= 2; while 
 static void px(int x, int y, int r, int g, int b)
 {
     if (x < cx0 || x > cx1 || y < cy0 || y > cy1) return;
-    back[(u32)y * SW + x] = (u8)dith(x, y, clampi(r, 0, 255), clampi(g, 0, 255), clampi(b, 0, 255));
+    back[(u32)y * SW + x] = (u8)dith(x, y, r, g, b);      /* dith() keeps the values in range */
 }
 static u32 seed_;
 static int rnd(int n) { seed_ = (seed_ * 1103515245ul + 12345ul) & 0x7FFFFFFFul; return (int)((seed_ >> 12) % (u32)n); }
@@ -257,20 +257,21 @@ static void paint_base(void)
 }
 /* a point on the front lip of the yoke, clock position i */
 static void lip(int i, int k, int *x, int *y) { int a = i * 32 - 64; *x = axx(128) + COS(a) * (58 + k * 3 / 4) / 127; *y = axy(128) + SIN(a) * (86 + k) / 127; }
-static void strip(int i, int n, int out)
+static void strip(int i, int n, int out)   /* n 0: one strip in the hand, not yet in place */
 {
-    int x0, y0, x1, y1, j;
-    for (j = iabs(n) - 1; j >= 0; j--) {
-        lip(i, -4 + out - j * 2, &x0, &y0); lip(i, 13 + out - j * 2, &x1, &y1);
-        caps(x0 + j * 2, y0 - j * 3, x1 + j * 2, y1 - j * 3, 5, 70, 64, 66);
-        caps(x1 + j * 2, y1 - j * 3, x1 + j * 2, y1 - j * 3, 4, n > 0 ? 255 : 50, n > 0 ? 50 : 110, n > 0 ? 40 : 255);
+    int x0, y0, x1, y1, j, m = n ? iabs(n) : 1;
+    for (j = m - 1; j >= 0; j--) {
+        int ox = j * 3, oy = -j * 4;
+        lip(i, -6 + out, &x0, &y0); lip(i, 19 + out, &x1, &y1);
+        caps(x0 + ox, y0 + oy, x1 + ox, y1 + oy, 6, 20, 20, 24);
+        caps(x0 + ox, y0 + oy, x1 + ox, y1 + oy, 5, 206, 200, 184);
+        caps((x0 + x1) / 2 + ox, (y0 + y1) / 2 + oy, x1 + ox, y1 + oy, 4, n > 0 ? 255 : n < 0 ? 60 : 150, n > 0 ? 50 : n < 0 ? 110 : 150, n > 0 ? 40 : n < 0 ? 255 : 150);
     }
 }
 static void paint_yoke(void)
 {
     int i;
     yrot = val[CT_TILT] * 2;
-    for (i = 0; i < 8; i++) if (val[CT_ST0 + i]) strip(i, val[CT_ST0 + i], 0);
     rev_begin();
     solid(212, 204, 19, 28, 19, 28, M_STEEL, 0);
     solid(203, 198, 34, 50, 35, 51, M_CREAM, 0);
@@ -283,6 +284,7 @@ static void paint_yoke(void)
     { int a = -64 + yrot, x = axx(200) + COS(a) * 36 / 127, y = axy(200) + SIN(a) * 52 / 127, j;
       caps(x - 10 * COS(a + 64) / 127, y - 10 * SIN(a + 64) / 127, x + 10 * COS(a + 64) / 127, y + 10 * SIN(a + 64) / 127, 6, 90, 60, 36);
       for (j = -1; j <= 1; j++) disc(x + j * 8 * COS(a + 64) / 127, y + j * 8 * SIN(a + 64) / 127, 2, GRAY(20)); }
+    for (i = 0; i < 8; i++) if (val[CT_ST0 + i]) strip(i, val[CT_ST0 + i], 0);      /* drawn last, or the yoke would hide those on the right */
     /* clamp screw */
     slab(axx(208) - 5, axy(208) - 38, 10, 12, 3, 170, 174, 184); caps(axx(208) + 10, axy(208) - 33, axx(208) + 14, axy(208) - 33, 4, 210, 214, 224);
 }
@@ -383,7 +385,8 @@ void cu_back_draw(int control, int turn)
     else if (control == CT_FOCUS) { knob(KNX, KNY, turn); halo(KNX, KNY, 18, 18); fingers(KNX + 10, KNY - 6, KNX + 9, KNY + 8); }
     else if (control == CT_TILT) {
         halo(axx(208), axy(208) - 34, 18, 14);
-        for (i = 0; i < 80; i++) { int a = -104 + i, q; for (q = 0; q < 4; q++) pset(axx(128) + COS(a) * (69 + q) / 127, axy(128) + SIN(a) * (97 + q) / 127, C_SEL); }
+        for (i = 0; i < 13; i++) { int a = -104 + i * 6, c = a + 6;
+            caps(axx(128) + COS(a) * 70 / 127, axy(128) + SIN(a) * 98 / 127, axx(128) + COS(c) * 70 / 127, axy(128) + SIN(c) * 98 / 127, 2, 255, 214, 60); }
         for (i = 0; i < 9; i++) { int xa = axx(128) + COS(-26) * 70 / 127, ya = axy(128) + SIN(-26) * 98 / 127, xb = axx(128) + COS(-104) * 70 / 127, yb = axy(128) + SIN(-104) * 98 / 127; hline(xa - i, xa + i, ya + 8 - i, C_SEL); vline(xb - 8 + i, yb - i, yb + i, C_SEL); }
         lip(1, 0, &x0, &y0); lip(3, 0, &x1, &y1); fingers(x0 - 4, y0 + yrot, x1 - 4, y1 + yrot);
     }
@@ -394,7 +397,7 @@ void cu_back_draw(int control, int turn)
         else fingers(x1, y1 - 3, x1, y1 + 3);
     }
     else if (control >= CT_ST0 && control <= CT_ST7) {
-        i = control - CT_ST0; strip(i, turn ? turn : 1, 10); lip(i, 26, &x0, &y0); halo(x0, y0, 16, 16); fingers(x0, y0 - 3, x0, y0 + 3);
+        i = control - CT_ST0; if (!turn) strip(i, 0, 14); lip(i, turn ? 22 : 34, &x0, &y0); halo(x0, y0, 16, 16); fingers(x0, y0 - 3, x0, y0 + 3);
     }
     else for (i = 0; i < NPOT; i++) if (potc[i] == control) { pot(i, turn); halo(POTX(i) + 2, POTY - 2, 20, 16); grip(POTX(i) + 2, POTY - 5, 100, turn, 220, 60, 40, 0); }
     unclip();
@@ -462,9 +465,9 @@ static void rim(int cx, int cy, int r0, int r1, int mid_)   /* a round metal rim
 }
 static void phosphor_disc(int cx, int cy, int R, int sp, int q)
 {
-    static short lit[460][3], unl[460]; static u8 own[460], col_[460], sl[2][512];
+    static short lit[460][3], unl[460], vt[400]; static u8 own[460], col_[460], sl[2][512];
     static const u8 pc[3][3] = { {255, 44, 20}, {36, 255, 62}, {44, 84, 255} };
-    int x, y, g, n = 2 * R + 1, sx = land_x * sp / 64, sy = land_y * sp / 64, tri = sp * 3, one = pattern == PAT_RED;
+    int x, y, g, n = 2 * R + 1, sx = land_x * sp / 64, sy = land_y * sp / 64, tri = sp * 3, one = pattern == PAT_RED, sh;
     if (n > 460) n = 460;
     if (!grain[1]) { seed_ = 4711; for (x = 0; x < 4096; x++) grain[x] = (u8)(206 + rnd(50)); }
     for (x = 0; x < n; x++) {
@@ -484,15 +487,25 @@ static void phosphor_disc(int cx, int cy, int R, int sp, int q)
         int d = y - R - sy + q * 40 + g * q / 2; d = d % q; if (d > q / 2) d -= q;
         sl[g][y] = (u8)clampi(soft(d, q * 27 / 64, q / 14 + 1) * 236 / 256 + 14, 0, 255);
     }
-    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
-        int dx = x - R, dy = y - R, d = dx * dx + dy * dy, v, w, r, gg, b, c, m, gr, base_;
-        if (d > R * R) continue;
-        v = 270 - d / (R * R / 120 + 1); if (d > R * R * 7 / 8) v = v * (R * R - d) / (R * R / 8 + 1);      /* eyepiece vignette */
-        gr = grain[((cy + y) & 63) * 64 + ((cx + x) & 63)]; w = sl[col_[x]][y] * v / 256 * gr / 256;
-        r = gg = b = 0; base_ = unl[x] * v / 256 * gr / 256; c = own[x];
-        r = pc[c][0] * base_ / 1800; gg = pc[c][1] * base_ / 1800; b = pc[c][2] * base_ / 1800;           /* the powder in room light */
-        for (c = 0; c < 3; c++) if (lit[x][c]) { m = lit[x][c] * w / 256; r += pc[c][0] * m / 256; gg += pc[c][1] * m / 256; b += pc[c][2] * m / 256; if (m > 190) { m = (m - 190) * 3 / 2; r += m; gg += m; b += m; } }
-        px(cx + dx, cy + dy, r, gg, b);
+    sh = R > 100 ? 6 : 3;
+    for (x = 0; x < 400; x++) {                           /* the eyepiece is darker towards its rim */
+        int d = x << sh, v = 270 - d * 120 / (R * R); if (d > R * R * 7 / 8) v = v * (R * R - d) / (R * R / 8);
+        vt[x] = (short)(v < 0 ? 0 : v);
+    }
+    for (y = 0; y < n; y += 2) {                          /* two rows share a colour: the dither still differs */
+        int dy = y - R; const u8 *G = grain + (((cy + y) >> 1) & 63) * 64;
+        for (x = 0; x < n; x++) {
+            int dx = x - R, d = dx * dx + dy * dy, v, w, r, gg, b, c, m;
+            if (d > R * R) continue;
+            v = (vt[d >> sh] * G[(cx + x) & 63]) >> 8; w = (sl[col_[x]][y] * v) >> 8;
+            c = own[x]; m = (unl[x] * v) >> 11;           /* the powder in room light */
+            r = (pc[c][0] * m) >> 8; gg = (pc[c][1] * m) >> 8; b = (pc[c][2] * m) >> 8;
+            for (c = 0; c < 3; c++) if (lit[x][c]) {
+                m = (lit[x][c] * w) >> 8; r += (pc[c][0] * m) >> 8; gg += (pc[c][1] * m) >> 8; b += (pc[c][2] * m) >> 8;
+                if (m > 190) { m = ((m - 190) * 3) >> 1; r += m; gg += m; b += m; }      /* the hottest part runs to white */
+            }
+            px(cx + dx, cy + dy, r, gg, b); if (d + 2 * dy + 1 <= R * R) px(cx + dx, cy + dy + 1, r, gg, b);
+        }
     }
 }
 void cu_phosphor(int fx, int fy)
