@@ -33,7 +33,8 @@ static int adlib_detect(void)
     return (a & 0xE0) == 0 && (b & 0xE0) == 0xC0;
 }
 typedef struct { u8 mc, cc, ml, cl, mad, cad, msr, csr, mw, cw, fb; } Ins;
-enum { I_LEAD, I_BASS, I_PAD, I_PLUCK, I_TICK, I_CHIME, I_HUM, I_BUZZ, I_KICK, I_EBASS, I_SNARE, I_HAT, I_STAB, I_MEL };
+enum { I_LEAD, I_BASS, I_PAD, I_PLUCK, I_TICK, I_CHIME, I_HUM, I_BUZZ, I_KICK, I_EBASS, I_SNARE, I_HAT, I_STAB, I_MEL,
+    I_FATB, I_BRASS, I_HOOK, I_ROUND, I_UPRT, I_EPNO, I_HORN, I_REED, I_TOCK };
 static const Ins ins[] = {
     {0x21, 0x21, 0x1A, 0x00, 0xF2, 0xF2, 0x53, 0x74, 0, 0, 0x0C},  /* lead */
     {0x01, 0x01, 0x10, 0x00, 0xF2, 0xF3, 0x66, 0x77, 0, 0, 0x08},  /* bass */
@@ -48,11 +49,21 @@ static const Ins ins[] = {
     {0x0C, 0x01, 0x00, 0x00, 0xF8, 0xF7, 0xF7, 0xF7, 0, 0, 0x0E},  /* snare: heavy feedback for noise */
     {0x0F, 0x0C, 0x00, 0x0A, 0xF9, 0xFA, 0xF9, 0xFA, 0, 0, 0x0E},  /* hi-hat */
     {0x01, 0x01, 0x16, 0x02, 0xF4, 0xF4, 0x56, 0x67, 1, 0, 0x08},  /* stab: short, a little brassy */
-    {0x62, 0x61, 0x1E, 0x04, 0x73, 0x74, 0x35, 0x46, 0, 0, 0x04}   /* melody: soft, hollow, with vibrato */
+    {0x62, 0x61, 0x1E, 0x04, 0x73, 0x74, 0x35, 0x46, 0, 0, 0x04},  /* melody: soft, hollow, with vibrato */
+    {0x21, 0x21, 0x09, 0x00, 0xF7, 0xF4, 0x77, 0x38, 0, 0, 0x0A},  /* fat bass: bright bite that closes to a round note */
+    {0x21, 0x21, 0x15, 0x00, 0xC5, 0xD4, 0x36, 0x47, 0, 0, 0x08},  /* brass: stabs, and holds if asked to */
+    {0x22, 0x61, 0x19, 0x00, 0xA4, 0xC3, 0x25, 0x26, 0, 0, 0x06},  /* hook lead: reedy, a little vibrato */
+    {0x21, 0x21, 0x1A, 0x00, 0xF5, 0xF3, 0x57, 0x47, 0, 0, 0x08},  /* round bass: less bite */
+    {0x21, 0x01, 0x1B, 0x00, 0xF5, 0xE3, 0x86, 0x46, 0, 0, 0x04},  /* upright bass: thumbs down, then dies away */
+    {0x01, 0x81, 0x1E, 0x00, 0xF4, 0xF3, 0x65, 0x46, 0, 0, 0x06},  /* electric piano, with tremolo */
+    {0x21, 0x61, 0x20, 0x00, 0x73, 0x83, 0x14, 0x16, 0, 0, 0x08},  /* horn: speaks slowly, brightens, vibrato */
+    {0x22, 0x61, 0x1B, 0x00, 0x83, 0x94, 0x15, 0x27, 0, 0, 0x02},  /* reed: hollow, odd harmonics */
+    {0x05, 0x02, 0x14, 0x00, 0xF8, 0xF7, 0xF8, 0xF8, 0, 0, 0x04}   /* tock: a clock's wooden tick */
 };
 static const u8 opoff[9] = { 0, 1, 2, 8, 9, 10, 16, 17, 18 };
 static const u16 fnum[12] = { 0x157, 0x16B, 0x181, 0x198, 0x1B0, 0x1CA, 0x1E5, 0x202, 0x220, 0x241, 0x263, 0x287 };
 static u8 chb0[9];
+static u8 nlo[128], nhi[128];         /* frequency registers for each MIDI note, so the interrupt need not divide */
 static void opl_ins(int ch, int n, int att)
 {
     const Ins *p = &ins[n]; int m = opoff[ch], c = m + 3, lv = (p->cl & 0x3F) + att;
@@ -67,12 +78,9 @@ static void opl_ins(int ch, int n, int att)
 static void opl_off(int ch) { chb0[ch] &= ~0x20; opl(0xB0 + ch, chb0[ch]); }
 static void opl_on(int ch, int midi)
 {
-    int blk = midi / 12 - 1, f = fnum[midi % 12];
-    if (blk < 0) blk = 0;
-    if (blk > 7) blk = 7;
     opl(0xB0 + ch, chb0[ch] & ~0x20);
-    opl(0xA0 + ch, f & 255);
-    chb0[ch] = (u8)(0x20 | (blk << 2) | (f >> 8));
+    opl(0xA0 + ch, nlo[midi]);
+    chb0[ch] = nhi[midi];
     opl(0xB0 + ch, chb0[ch]);
 }
 static void opl_reset(void)
@@ -81,37 +89,85 @@ static void opl_reset(void)
     for (i = 1; i < 0xF6; i++) opl(i, 0);
     opl(1, 0x20);   /* enable waveform select */
     memset(chb0, 0, sizeof chb0);
+    for (i = 0; i < 128; i++) {
+        int blk = i / 12 - 1, f = fnum[i % 12];
+        if (blk < 0) blk = 0;
+        if (blk > 7) blk = 7;
+        nlo[i] = (u8)(f & 255); nhi[i] = (u8)(0x20 | (blk << 2) | (f >> 8));
+    }
 }
 
-/* ---------------- music ---------------- */
+/* ---------------- music ----------------
+   A song is an order list of sections (song.h, made by tools/gen_song.py). A section names six tracks of 64 steps
+   and a kit of instruments. Step lengths are whole timer ticks, so the beat has no jitter; the four numbers are the
+   four steps of one beat, and unequal numbers make the swing. A beat of 78 ticks is 112 beats a minute. */
+typedef struct { u8 in[5], att[5], dr; } Kit;
 #include "song.h"
-typedef struct { u32 step_us; int norder; const u8 *order; u8 in[5], att[5], dratt; } Song;
+typedef struct { u8 len[4]; int norder, loop; const u8 *order; } Song;
 static const Song songs[] = {
-  { 0, 0, 0, {0}, {0}, 0 },
-  { 133929, sizeof order_title, order_title, { I_EBASS, I_STAB, I_STAB, I_MEL, I_PLUCK }, { 6, 4, 6, 0, 10 }, 0 },    /* title */
-  { 133929, sizeof order_bench, order_bench, { I_EBASS, I_STAB, I_STAB, I_MEL, I_PLUCK }, { 16, 16, 18, 12, 22 }, 10 }   /* bench: the same tune, further back */
+  { { 0, 0, 0, 0 }, 0, 0, 0 },
+  { { 22, 17, 22, 17 }, sizeof order_title, LOOP_TITLE, order_title },    /* title: 112, light swing on the sixteenths */
+  { { 24, 20, 24, 20 }, sizeof order_bench, LOOP_BENCH, order_bench },    /* bench: 99, laid back */
+  { { 36, 36, 20, 20 }, sizeof order_shop, LOOP_SHOP, order_shop },       /* shop: 78, swung eighths */
+  { { 23, 23, 23, 22 }, sizeof order_fault, LOOP_FAULT, order_fault }     /* fault: 96, straight as a clock */
 };
-static struct { const Song *s; int oi, pos, on; u32 acc; } mus;
+#define ACCENT 6                       /* an accented note is this much louder, in steps of 0.75 dB */
+static struct {
+    const Song *s; const Kit *k; const u8 *t[6];
+    int oi, pos, on, left, kick;
+    u8 lev[5], acc[5], cur[5];         /* carrier level register: plain, accented, as last written */
+    u8 hat, sn, lhat[4], lsn[2];       /* hi-hat and snare kind as last written, and their levels */
+} mus;
 static int bd_reg;
+static int lim63(int v) { return v > 63 ? 63 : v; }
 /* The rhythm voices: bass drum on channel 6, hi-hat and snare on 7, tom and cymbal on 8. */
-static void drums_init(int att)
+static const u8 hat_ad[4] = { 0xF8, 0xF9, 0xF6, 0x97 };      /* attack and decay: closed, soft, open, brush */
+static const u8 kick_lo[4] = { 0x57, 0xA4, 0x30, 0x20 }, kick_hi[4] = { 0x0D, 0x0D, 0x0E, 0x0F };   /* the kick's pitch falls: read from the end */
+static void drums_level(int att)
 {
-    static const u8 d[5][6] = {      /* operator, characteristic, level, attack/decay, sustain/release */
-        { 0x10, 0x00, 0x0C, 0xF8, 0x77, 0 }, { 0x13, 0x00, 0x00, 0xF6, 0x68, 1 },     /* bass drum: modulator, carrier */
-        { 0x11, 0x01, 0x04, 0xF8, 0xF7, 1 },                                          /* hi-hat */
-        { 0x14, 0x01, 0x00, 0xF7, 0x58, 1 },                                          /* snare */
-        { 0x12, 0x02, 0x06, 0xF6, 0x57, 1 } };                                        /* tom */
+    opl(0x53, lim63(att)); opl(0x52, lim63(0x04 + att)); opl(0x55, lim63(0x0A + att));      /* bass drum, tom, cymbal */
+    mus.lhat[0] = (u8)lim63(0x06 + att); mus.lhat[1] = (u8)lim63(0x10 + att);
+    mus.lhat[2] = (u8)lim63(0x0A + att); mus.lhat[3] = (u8)lim63(0x08 + att);
+    mus.lsn[0] = (u8)lim63(0x01 + att); mus.lsn[1] = (u8)lim63(0x0F + att);
+    mus.hat = mus.sn = 255;            /* written again at the next stroke */
+}
+static void drums_init(void)
+{
+    static const u8 d[6][5] = {        /* operator, characteristic, level, attack/decay, sustain/release */
+        { 0x10, 0x00, 0x0E, 0xF9, 0x88 }, { 0x13, 0x00, 0x3F, 0xF6, 0x67 },     /* bass drum: modulator, carrier */
+        { 0x11, 0x01, 0x3F, 0xF8, 0xF7 },                                       /* hi-hat */
+        { 0x14, 0x01, 0x3F, 0xF7, 0x67 },                                       /* snare */
+        { 0x12, 0x02, 0x3F, 0xF6, 0x57 },                                       /* tom */
+        { 0x15, 0x01, 0x3F, 0xF5, 0x55 } };                                     /* cymbal */
     int i;
-    for (i = 0; i < 5; i++) { int lvl = d[i][2] + (d[i][5] ? att : 0); if (lvl > 63) lvl = 63;
-        opl(0x20 + d[i][0], d[i][1]); opl(0x40 + d[i][0], lvl); opl(0x60 + d[i][0], d[i][3]); opl(0x80 + d[i][0], d[i][4]); opl(0xE0 + d[i][0], 0); }
-    { int lvl = 0x06 + att; if (lvl > 63) lvl = 63; opl(0x35, 0x01); opl(0x55, lvl); opl(0x75, 0xF5); opl(0x95, 0x55); opl(0xF5, 0); }   /* cymbal */
+    for (i = 0; i < 6; i++) {
+        opl(0x20 + d[i][0], d[i][1]); opl(0x40 + d[i][0], d[i][2]); opl(0x60 + d[i][0], d[i][3]); opl(0x80 + d[i][0], d[i][4]); opl(0xE0 + d[i][0], 0);
+    }
     opl(0xC6, 0x08); opl(0xC7, 0x00); opl(0xC8, 0x00);
     opl(0xA6, 0x57); opl(0xB6, 0x0D);      /* bass drum pitch */
     opl(0xA7, 0x00); opl(0xB7, 0x0E);      /* hi-hat and snare */
     opl(0xA8, 0xC0); opl(0xB8, 0x09);      /* tom and cymbal */
     bd_reg = 0x20; opl(0xBD, bd_reg);
 }
-static void mus_ins(int c) { opl_ins(c, mus.s->in[c], mus.s->att[c]); }
+static void mus_ins(int c)
+{
+    int cl = ins[mus.k->in[c]].cl, lv = lim63((cl & 63) + mus.k->att[c]);
+    opl_ins(c, mus.k->in[c], mus.k->att[c]);
+    mus.lev[c] = mus.cur[c] = (u8)((cl & 0xC0) | lv);
+    mus.acc[c] = (u8)((cl & 0xC0) | (lv > ACCENT ? lv - ACCENT : 0));
+}
+/* Point the tracks at the section and change what differs in the kit. nch is 3 while a jingle has channels 3 and 4. */
+static void mus_sect(int nch)
+{
+    const u8 *p = song_sect[mus.s->order[mus.oi]];
+    const Kit *k = &song_kit[p[6]], *old = mus.k;
+    int c;
+    for (c = 0; c < 6; c++) mus.t[c] = song_trk[p[c]];
+    if (k == old) return;
+    mus.k = k;
+    for (c = 0; c < nch; c++) if (!old || k->in[c] != old->in[c] || k->att[c] != old->att[c]) mus_ins(c);
+    if (!old || k->dr != old->dr) drums_level(k->dr);
+}
 static void mus_start(const Song *s)
 {
     int c;
@@ -120,11 +176,11 @@ static void mus_start(const Song *s)
     _enable();
     for (c = 0; c < 5; c++) opl_off(c);
     opl(0xBD, 0); bd_reg = 0;
-    mus.s = s; mus.oi = 0; mus.pos = 0;
+    mus.s = s; mus.k = 0; mus.oi = 0; mus.pos = 0; mus.kick = 0;
     if (!s || !s->norder) return;
-    for (c = 0; c < 5; c++) mus_ins(c);
-    drums_init(s->dratt);
-    mus.acc = s->step_us;        /* the first step sounds at once */
+    drums_init();
+    mus_sect(5);
+    mus.left = 1;                /* the first step sounds at once */
     mus.on = 1;
 }
 
@@ -172,18 +228,29 @@ void snd_tick(void)
     if (!snd_adlib) return;
     in_tick = 1;
     if (mus.on) {
-        mus.acc += 6866;
-        while (mus.acc >= mus.s->step_us) {
-            const u8 (*sec)[SONG_STEPS] = song_sec[mus.s->order[mus.oi]];
-            int m = sec[5][mus.pos];
-            mus.acc -= mus.s->step_us;
-            for (c = 0; c < 5; c++) {
-                int v = sec[c][mus.pos];
-                if (c >= 3 && jin.on) continue;
-                if (v == 1) opl_off(c); else if (v > 1) opl_on(c, v);
+        if (mus.kick) { mus.kick--; opl(0xA6, kick_lo[mus.kick]); opl(0xB6, kick_hi[mus.kick]); }
+        if (--mus.left <= 0) {
+            int p = mus.pos, nch = jin.on ? 3 : 5, m;
+            if (!p) mus_sect(nch);
+            mus.left = mus.s->len[p & 3];
+            for (c = 0; c < nch; c++) {
+                int v = mus.t[c][p], lv;
+                if (!v) continue;
+                if (v == 1) { opl_off(c); continue; }
+                lv = v & 128 ? mus.acc[c] : mus.lev[c];
+                if (lv != mus.cur[c]) { mus.cur[c] = (u8)lv; opl(0x43 + opoff[c], lv); }
+                opl_on(c, v & 127);
             }
-            if (m) { opl(0xBD, bd_reg & ~m); opl(0xBD, bd_reg | m); }
-            if (++mus.pos >= SONG_STEPS) { mus.pos = 0; if (++mus.oi >= mus.s->norder) mus.oi = 0; }
+            m = mus.t[5][p];
+            if (m) {
+                int h = (m >> 5) & 3, g = m >> 7;
+                if ((m & 1) && h != mus.hat) { mus.hat = (u8)h; opl(0x51, mus.lhat[h]); opl(0x71, hat_ad[h]); }
+                if ((m & 8) && g != mus.sn) { mus.sn = (u8)g; opl(0x54, mus.lsn[g]); }
+                if (m & 16) { mus.kick = 3; opl(0xA6, kick_lo[3]); opl(0xB6, kick_hi[3]); }
+                m &= 31;
+                opl(0xBD, bd_reg & ~m); opl(0xBD, bd_reg | m);
+            }
+            if (++mus.pos >= SONG_STEPS) { mus.pos = 0; if (++mus.oi >= mus.s->norder) mus.oi = mus.s->loop; }
         }
     }
     if (jin.on) {

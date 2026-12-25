@@ -399,3 +399,365 @@ static void portrait(int w, int mood, int blink, int talk, int x, int y)
 }
 void person_draw(int who, int mood, int x, int y) { portrait(who, mood, 0, 0, x, y); }
 
+
+/* ---------------- Bias, the shop cat ---------------- */
+static void tri(int x0, int y0, int x1, int y1, int x2, int y2, int c)
+{
+    int y, t, xa, xb;
+    if (y0 > y1) { t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
+    if (y1 > y2) { t = x1; x1 = x2; x2 = t; t = y1; y1 = y2; y2 = t; }
+    if (y0 > y1) { t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
+    if (y0 == y2) return;
+    for (y = y0; y <= y2; y++) {
+        xa = x0 + (x2 - x0) * (y - y0) / (y2 - y0);
+        if (y < y1) xb = x0 + (x1 - x0) * (y - y0) / (y1 - y0); else xb = y2 == y1 ? x1 : x1 + (x2 - x1) * (y - y1) / (y2 - y1);
+        if (xa < xb) hline(xa, xb, y, c); else hline(xb, xa, y, c);
+    }
+}
+static void cat_portrait(int blink, int x, int y)
+{
+    int cx = x + 64, cy = y + 84, i, w1 = rgbc(204, 102, 51), w2 = rgbc(153, 51, 0), c1 = rgbc(102, 102, 153), c2 = rgbc(51, 51, 102), e = rgbc(153, 255, 102);
+    for (i = 0; i < 160; i++) hline(x, x + 127, y + i, (i & 3) == 3 ? C_BLACK : rgbc(0, 0, 51));
+    box(x, y, 128, 160, GRAY(13)); box(x + 1, y + 1, 126, 158, GRAY(4));
+    clip(x + 2, y + 2, x + 125, y + 157);
+    tri(cx - 40, cy + 76, cx, cy + 10, cx, cy + 76, w2); tri(cx + 40, cy + 76, cx, cy + 10, cx, cy + 76, c2);                   /* shoulders */
+    tri(cx - 40, cy - 52, cx - 40, cy - 6, cx - 8, cy - 30, w1); tri(cx + 40, cy - 52, cx + 40, cy - 6, cx + 8, cy - 30, c1);   /* ears */
+    tri(cx - 35, cy - 42, cx - 34, cy - 14, cx - 16, cy - 28, rgbc(255, 153, 153)); tri(cx + 35, cy - 42, cx + 34, cy - 14, cx + 16, cy - 28, rgbc(153, 102, 153));
+    tri(cx - 42, cy - 8, cx, cy - 32, cx, cy + 4, w1); tri(cx + 42, cy - 8, cx, cy - 32, cx, cy + 4, c1);                       /* brow */
+    tri(cx - 42, cy - 8, cx, cy + 4, cx - 26, cy + 26, w2); tri(cx + 42, cy - 8, cx, cy + 4, cx + 26, cy + 26, c2);             /* cheeks */
+    tri(cx - 26, cy + 26, cx, cy + 4, cx, cy + 36, w1); tri(cx + 26, cy + 26, cx, cy + 4, cx, cy + 36, c1);                     /* muzzle */
+    for (i = -1; i <= 1; i++) { tri(cx + i * 7 - 2, cy - 30, cx + i * 7 + 2, cy - 30, cx + i * 5, cy - 14, i < 0 ? rgbc(102, 51, 0) : c2); }
+    if (blink) { hline(cx - 27, cx - 10, cy, C_BLACK); hline(cx + 10, cx + 27, cy, C_BLACK); hline(cx - 25, cx - 12, cy + 1, C_BLACK); hline(cx + 12, cx + 25, cy + 1, C_BLACK); }
+    else for (i = -1; i <= 1; i += 2) { disc(cx + i * 18, cy - 1, 8, C_BLACK); disc(cx + i * 18, cy - 1, 7, e); fill(cx + i * 18 - 1, cy - 7, 3, 13, C_BLACK); fill(cx + i * 18 + 3, cy - 5, 2, 2, C_WHITE); }
+    tri(cx - 5, cy + 12, cx + 5, cy + 12, cx, cy + 18, rgbc(255, 153, 153));
+    line(cx, cy + 18, cx - 7, cy + 24, C_BLACK); line(cx, cy + 18, cx + 7, cy + 24, C_BLACK);
+    for (i = 0; i < 3; i++) { line(cx - 14, cy + 15 + i * 4, cx - 52, cy + 8 + i * 8, GRAY(20)); line(cx + 14, cy + 15 + i * 4, cx + 52, cy + 8 + i * 8, rgbc(153, 204, 255)); }
+    unclip();
+}
+
+/* ---------------- what they say ----------------
+   in: the customer brings the set. ed: what to look for. out: the customer when it went very well. why: Ed, on why it worked. */
+typedef struct { u8 who, mood; const char *in[4], *ed[3], *out[2], *why[3]; } Tale;
+#define NTALE 22
+static const Tale tale[NTALE] = {
+ { NELL, 1, { "It is the portable from the nurses' station.", "The picture has wandered off to one side, and half of", "every name has gone with it. I have been calling people", "Mr Son and Mrs Ham." },
+   { "Nothing is broken. The picture is all there, only not in the middle.", "Put up the crosshatch and compare the margins, left and right.", 0 },
+   { "Whole names! Mr Robinson will be so pleased.", "So will Mrs Cunningham." },
+   { "A pulse in the signal says when each line begins. Shift that moment, or", "send a little steady current through the yoke, and the picture slides.", "Always centre first: size is measured from the middle." } },
+ { PYM, 3, { "Every column in my accounts leans. I straightened the desk.", "I straightened the building, as far as I was able.", "I now believe it is the machine.", 0 },
+   { "The yoke is the copper collar that steers the beam. It has slipped round", "on the neck and taken the picture with it. Turn it back, and gently:", "the neck is thin glass with nothing inside." },
+   { "Upright. I shall tell the desk it was never in doubt.", 0 },
+   { "Turn the yoke and the whole picture turns, because the yoke is what says", "which way is up. Level the middle line to the bezel, then do up the clamp.", 0 } },
+ { IRIS, 1, { "I draw bridges. On paper the towers are straight.", "On this screen they bow, and the whole span has shrunk.", "The contractor has only seen the screen.", 0 },
+   { "The edges of a screen are further from the gun than the middle, so a", "picture bows by itself. The set corrects it, and this correction has", "drifted. Straighten the sides first, then set the width." },
+   { "Straight towers. He can have his bridge.", 0 },
+   { "The cure is to make the line scan a little wider halfway down the screen", "than at the top and bottom. That is all pincushion correction is, and", "one small preset on the board decides how much." } },
+ { WALTER, 1, { "Film night at the chapel hall. Every wheel is an egg", "and the captions have slid out of sight.", "We sang from memory. It did not go well.", 0 },
+   { "Height and vertical position. Centre it first. Then look at the circle", "on the crosshatch and set the height until it is round.", 0 },
+   { "Round wheels, and words to sing. You must come on Thursday.", "There are biscuits." },
+   { "Height is how far the field coils swing the beam, sixty times a second.", "The circle is the honest judge. Your eye forgives an egg after ten", "minutes. The circle never does." } },
+ { KIT, 1, { "I am four hundred points behind the high score and I", "cannot see what is killing me. It is all fuzzy, and the", "dark bits are grey.", 0 },
+   { "Two controls, two patterns. Focus on the crosshatch: make the lines thin.", "Then F5 for the black level. The left bar must vanish into the black, and", "the next one must only just show." },
+   { "I can see the edges of EVERYTHING.", "It was a moth. I was being killed by a moth." },
+   { "Focus is a few thousand volts that squeeze the beam to a point. Black", "level is where the beam just cuts off. Set it too high and black is grey.", "Too low, and whatever hides in the dark stays hidden." } },
+ { STAN, 0, { "Nights at the car park. Twelve dark corners, one screen.", "If a man stood in one of them I would not know it.", "I have been waving at all twelve, in case.", 0 },
+   { "Black level only. On the PLUGE pattern the second bar must just show.", "Think of that bar as your man in the corner.", 0 },
+   { "There is somebody in corner nine.", "There has BEEN somebody in corner nine. Excuse me a moment." },
+   { "The signal had him all along. With the black level too low, everything", "darker than a street lamp came out the same black.", 0 } },
+ { DEV, 1, { "I bought new loudspeakers. Enormous. The sound is wonderful.", "Now there is a purple cloud in the corner of the picture,", "and it does not go away when the music stops.", 0 },
+   { "Loudspeakers have magnets in them. Behind the glass is a thin steel mask,", "and it has been magnetised. Look at a plain field, then press D.", "And tell him to move the speakers." },
+   { "It went round in swirls, and then it was simply gone.", "I shall move the speakers. Possibly the piano." },
+   { "The coil swings the steel's magnetism to and fro, a little less each time,", "until there is none left. The dying away is what does it. Cut it short", "and you leave the mask worse than you found it." } },
+ { NELL, 1, { "I have moved house. The set came in the van with my mother.", "Now red is not red any more on one side. The ambulance on", "the hospital programme is orange. I notice these things.", 0 },
+   { "I have degaussed it already, and it made no difference. So the beams are", "landing beside their own stripes. Purity rings, on the red field: spread", "the tabs to push, turn the pair to steer. Press X to watch them land." },
+   { "Now THAT is an ambulance. I would know it anywhere.", 0 },
+   { "The rings push all three beams together, until each one comes through the", "slots at the angle that lands it on its own colour. A knock in a van is", "enough to spoil it." } },
+ { MAREN, 1, { "The radar display. Green is light rain and red means run.", "Today the storm off the coast is both, and mauve.", "I would like to know which one it is.", 0 },
+   { "Two faults, one lying on the other. A patch that the rings cannot shift", "is magnetism. Clear that first or you will chase it all night.", 0 },
+   { "Red. Twelve miles out, and moving away.", "I can send the lifeboat crew home." },
+   { "The rings can only move the whole picture. A magnetised patch bends the", "beams in one place. Set the rings before you degauss, and you have set", "them wrong everywhere else." } },
+ { PYM, 3, { "The new colour terminal. Every letter has a red shadow on", "one side and a blue one on the other. My totals look as", "though they are about to jump out.", 0 },
+   { "Three guns, three beams, and red and blue have parted company. The", "four-pole rings move those two in opposite directions. Spread the tabs to", "see which way they go, then turn the pair until they meet." },
+   { "One set of figures. They are not good figures.", "But there is one set." },
+   { "Green runs down the middle of the neck, where the rings' fields cancel, so", "it stays put. The four-pole ring pushes the two outer beams opposite ways.", "Set it at the centre of the screen and leave the corners for later." } },
+ { KIT, 1, { "Now there are three of everything. Three ships. Three moths.", "I shot the wrong one for an HOUR.", "I am six hundred points behind.", 0 },
+   { "Two jobs, and the order matters. Four-pole first: lay red on blue and you", "get magenta. Then the six-pole carries the magenta across to green.", 0 },
+   { "One ship. One moth. No excuses.", "Oh no." },
+   { "The four-pole moves red and blue apart or together. The six-pole moves", "them as a pair. One job each. Do it the other way about and you go round", "in circles. I did, for most of 1974." } },
+ { TAMSIN, 1, { "The departures screen at the agency. Everything has a green", "twin. A gentleman bought two tickets to Lisbon and says", "he only ever saw one and a half.", 0 },
+   { "Look closely: the other twin is magenta, not red and not blue. So those", "two agree with each other already. Only the pair needs moving.", "Six-pole rings, and nothing else." },
+   { "One Lisbon! He is keeping both tickets.", "He has met someone." },
+   { "Reading the colours first saves half the work. Red and blue together make", "magenta. If you see magenta and green, the four-pole is right already.", "Leave it alone." } },
+ { IRIS, 1, { "The bridge screen again. The middle is perfect now.", "But in one corner every line comes apart into colours,", "like a cable fraying. I do not like that near a bridge.", 0 },
+   { "The rings act on the whole picture, so they cannot help one corner. A", "strip is a small magnet that works on what is near it. Slide one under the", "front of the yoke, at the place nearest the fault." },
+   { "Not a strand out of place.", "The bridge opens on Friday. I have been told to bring scissors." },
+   { "A magnet's pull falls off quickly with distance. Most days that is a", "nuisance. Here it is the whole trick: the strip mends the near corner,", "and the rest of the picture never notices." } },
+ { FRANCES, 1, { "The picture monitor from the studio. First live programme", "tonight. The presenter has a red ear and a blue ear, and", "something is wrong at the edge. We are on air in an hour.", 0 },
+   { "An hour is plenty. The centre first, with the four-pole. Only when the", "middle is white do you look at the edge and reach for a strip.", 0 },
+   { "Two normal ears. On air in four minutes.", "Stay and watch. You have earned the chair." },
+   { "Move the rings and every edge moves too, so a strip fitted early is fitted", "wrong. The centre, then the edges.", 0 } },
+ { PYM, 1, { "My own set, from home. It went pop during the news.", "I assumed it was a protest. There has been nothing since,", "neither news nor protest.", 0 },
+   { "A new kind of work. No more turning things: now you measure. Start where", "the electricity comes in. Fuses do not blow for fun, so find what killed", "this one before you fit another." },
+   { "The news is back.", "I had forgotten how much of it there is." },
+   { "A shorted part draws more current than the fuse will stand, and the fuse", "dies to save the rest. It is the witness, never the culprit.", 0 } },
+ { TAMSIN, 0, { "It shows one bright line, straight across the middle.", "My son has watched it for two days.", "He says it is about the sea.", 0 },
+   { "The line scan must be working, or there would be no high voltage and no", "line. What has gone is the field scan, the part that moves the beam down", "the screen. Keep it dim while you work: that line burns the phosphor." },
+   { "He says the old programme was better.", "I disagree." },
+   { "One bright line tells you a lot. The supply is good, the line stage is", "good, the tube is good. Everything you rule out by looking is an hour", "you keep." } },
+ { STAN, 0, { "This is not mine. I am carrying it for the landlord.", "The picture wobbles like jelly, with dark bars going up it.", "The regulars blame the beer. It is the one thing it is not.", 0 },
+   { "Bars that keep step with the mains come from the mains. Something that", "should smooth the supply has stopped smoothing. Use the scope: a meter", "shows you the average, the scope shows you the ripple." },
+   { "Steady as a post. They are back to blaming the football.", "And corner nine got eighteen months." },
+   { "The big capacitor fills on every peak of the mains and feeds the set in", "between. Heat dries them out over the years, until they hold too little", "and the dips show on the screen. Always suspect it. Often guilty." } },
+ { MAREN, 1, { "This one is my own. Everyone on it looks seasick.", "Even the man with the weather, who is a colleague.", "He has never looked well, but he was never that colour.", 0 },
+   { "White has turned cyan. Take red away from white, and cyan is what is", "left. So one colour is missing and two are fine. That is a small part of", "the set. Go to the neck board and compare the three drives." },
+   { "He looks well! He must have had good news.", "High pressure, I expect." },
+   { "Three drives side by side, all meant to be alike. When one is out, the", "other two are your service sheet. Compare, do not guess.", 0 } },
+ { KIT, 1, { "I work weekends at the arcade now. This machine ate a fuse.", "I gave it another. It ate that too. It has had nine.", "They say the fuses are coming out of my wages.", 0 },
+   { "Do not feed it a tenth. Something behind the fuse is a dead short. Power", "off, meter on ohms, and measure across the big parts until one of them", "reads next to nothing." },
+   { "It WORKS. And the high score on it is mine.", "It was mine before. But still." },
+   { "The line output transistor has the hardest job in the set. It switches the", "supply nearly sixteen thousand times a second. When it goes it usually", "goes short, and takes the fuse with it." } },
+ { WALTER, 1, { "The big console from the hall. Some days it works if I", "hit it. I do not like to hit things.", "Today I hurt my hand, and I think it was pleased.", 0 },
+   { "A set that answers to a slap nearly always has a bad joint. Look for a", "fine ring in the solder round a heavy part. Then measure: where does the", "signal stop?" },
+   { "It came on the moment I looked at it.", "We need never argue again." },
+   { "Heavy parts get hot and swell, cool and shrink, every evening for years.", "In the end the solder cracks in a ring round the leg. Melt it, add fresh", "solder, and it is good for another ten years." } },
+ { VOSS, 0, { "I bought it in a lot, with a tuba and some skis.", "It was cheap. I believe I now know why it was cheap.", "The tuba is fine, if you know anyone.", 0 },
+   { "Several faults, and nobody to tell you the order.", "You know the order.", 0 },
+   { "I shall have to charge more for it. I am almost sorry.", "The music teacher took the tuba. The street is not speaking to me." },
+   { "The shape first, then the sharpness, then the colours. You judge each one", "by looking through the one before. That is all the order ever was.", 0 } },
+ { ED, 0, { "This one is ours. The set from the shop window.", "It fell off the van. I was driving the van.", "I would do it myself, but I would rather watch.", 0 },
+   { "(Bias, the shop cat, looks at the set, and then at you.)", "(She goes to sleep on the one beside it, which is warmer.)", 0 },
+   { "White lines, black blacks, and not one fringe.", "That set has been a little wrong since 1979. Not any more." },
+   { "Degauss, shape, focus, centre, edges. Every set you ever open is those", "five things in that order, and one screw you will never find.", 0 } }
+};
+static const char *say2[NWHO] = { "Good work. I would put that in the window.", "Much better. Thank you, truly.", "Satisfactory. I do not say that often.", "Good lines. I can work with that.", "Splendid. The hall will be delighted.", "That is so much better.",
+    "That will do me nicely.", "Lovely. In tune again.", "Clear skies. Thank you.", "Wonderful. I shall send you somewhere warm.", "That will hold. Good.", "I could sell that." };
+static const char *say1[NWHO] = { "It works. Slower is fine. Slower is how I learned it.", "It works. I will not ask how long it took.", "It functions. I have made a note of the hour.", "It will do. Measure twice next time.", "It works, and patience is a virtue. So I tell them.", "It works! I grew an inch waiting.",
+    "It works. I have waited longer for less.", "It works. A slow movement, but it resolved.", "It works. The front has been and gone, but it works.", "It works. I had time to sell a cruise.", "It works. We ran a film while we waited.", "It works. That is the main thing, with goods." };
+
+/* ---------------- the counter ---------------- */
+#define WX 176
+#define WY 36
+#define WW 288
+#define WH 150
+static u8 *cbuf;                    /* the counter without its moving parts */
+static int week_now = 1;
+static int season(int w) { return w < 10 || w > 47 ? 0 : w < 22 ? 1 : w < 36 ? 2 : 3; }      /* winter, spring, summer, autumn */
+static void mix2(int x, int y, int w, int h, int c0, int c1)      /* from one exact colour to another by ordered dither */
+{
+    static const u8 bay4[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    int i, j;
+    for (j = 0; j < h; j++) { int t = j * 17 / h; for (i = 0; i < w; i++) pset(x + i, y + j, bay4[((j & 3) << 2) | (i & 3)] < t ? c1 : c0); }
+}
+/* a crosshatch with one beam's errors, added to what is there. All in 1/16 pixel. */
+typedef struct { int dx, dy, sx, sy, tilt, pin; } Shape;
+static void hatch1(int x, int y, int w, int h, const Shape *s, int ox, int oy, int corner, int cr, int cg, int cb1)
+{
+    int d, k, i, u, v, px = 0, py = 0, X, Y;
+    for (d = 0; d < 2; d++) for (k = -3; k <= 3; k++) for (i = 0; i <= 8; i++) {
+        if (d) { u = k * 80; v = i * 60 - 240; } else { u = i * 60 - 240; v = k * 80; }
+        X = u * s->sx / 100; Y = v * s->sy / 100; X += X * (v * v / 256) / 256 * s->pin / 256;
+        { int tx = X - Y * s->tilt / 100, ty = Y + X * s->tilt / 100; X = tx + s->dx; Y = ty + s->dy; }
+        X = x * 16 + w * 8 + X * w / 32 + ox; Y = y * 16 + h * 8 + Y * h / 32 + oy;
+        if (corner && u > 60 && v < -60) { X += ox ? 0 : corner * (u - 60) / 180; Y += corner * (u - 60) / 180; }
+        X /= 16; Y /= 16;
+        if (i) addline(px, py, X, Y, cr, cg, cb1);
+        px = X; py = Y;
+    }
+}
+static void bars(int x, int y, int w, int h, int red)
+{
+    static const u8 bc[7][3] = { {255,255,255},{255,255,0},{0,255,255},{0,255,0},{255,0,255},{255,0,0},{0,0,255} }; int i;
+    for (i = 0; i < 7; i++) fill(x + i * w / 7, y, (i + 1) * w / 7 - i * w / 7, h, rgbc(red ? bc[i][0] : 0, bc[i][1], bc[i][2]));
+}
+/* what the customer's set shows: the complaint, or the shop's test card when it is mended */
+static void screen_of(int step, int x, int y, int w, int h, int good)
+{
+    static const Shape sq = { 0, 0, 92, 92, 0, 0 }; Shape s = sq; int i, j, k = 0, r = 0, b = 0, m = 0, cor = 0;
+    fill(x, y, w, h, C_BLACK); clip(x, y, x + w - 1, y + h - 1);
+    if (good) {
+        fill(x, y, w, h, GRAY(7)); bars(x, y + h / 6, w, h / 2, 1);
+        for (i = 0; i < 6; i++) fill(x + i * w / 6, y + h * 2 / 3, w / 6 + 1, h / 6, GRAY(i * 23 / 5));
+        circle(x + w / 2, y + h / 2, h / 2 - 4, C_WHITE); circle(x + w / 2, y + h / 2, h / 2 - 5, C_WHITE);
+        vline(x + w / 2, y + 4, y + h - 5, C_WHITE); hline(x + 4, x + w - 5, y + h / 2, C_WHITE); unclip(); return;
+    }
+    switch (step) {
+    case 0: s.dx = 90; k = 1; break;
+    case 1: s.tilt = 14; s.sx = 84; s.sy = 84; k = 1; break;
+    case 2: s.pin = 190; s.sx = 62; k = 1; break;
+    case 3: s.sy = 128; s.dy = 70; k = 1; break;
+    case 4: fill(x, y, w, h, GRAY(6)); for (i = -2; i <= 2; i++) for (j = -1; j <= 1; j++) hatch1(x + i, y + j, w, h, &sq, 0, 0, 0, 26, 26, 28); break;
+    case 5: fill(x, y, w, h, GRAY(0)); fill(x + w * 3 / 4, y + h / 2, 5, 14, GRAY(1)); disc(x + w * 3 / 4 + 2, y + h / 2 - 4, 3, GRAY(1)); line(x, y + h - 14, x + w / 2, y + h / 2, GRAY(3)); line(x + w - 1, y + h - 14, x + w / 2, y + h / 2, GRAY(3)); fill(x + w / 2 - 1, y + 14, 3, 3, C_WHITE); break;
+    case 6: dfill(x, y, w, h, 120, 170, 230, 90, 160, 90); fill(x, y + h * 2 / 3, w, h / 3, rgbc(51, 153, 51)); for (j = 0; j < h / 2; j++) for (i = w * 3 / 5; i < w; i++) { int d = (w - i) * (w - i) / 3 + j * j; if (d < 700) pset(x + i, y + j, dith(i, j, 190, 40 + d / 8, 220)); } break;
+    case 7: for (i = 0; i < w; i += 4) dfill(x + i, y, 4, h, 255 - (w - i) * 20 / w, (w - i) * 150 / w, (w - i) * 40 / w, 255 - (w - i) * 20 / w, (w - i) * 130 / w, (w - i) * 40 / w); break;
+    case 8: for (i = 1; i < 4; i++) circle(x + w / 2, y + h / 2, i * h / 7, rgbc(0, 102, 0)); hline(x, x + w - 1, y + h / 2, rgbc(0, 102, 0)); vline(x + w / 2, y, y + h - 1, rgbc(0, 102, 0));
+        for (j = -12; j < 13; j++) for (i = -20; i < 21; i++) { int d = i * i / 3 + j * j; if (d < 130) pset(x + w * 2 / 3 + i, y + h / 3 + j, dith(i + 64, j + 64, 200 - d, 40 + d, 190)); } break;
+    case 9: for (j = 0; j < 5; j++) { text8(x + 6, y + 7 + j * 13, j & 1 ? "0471 83" : "TOTAL 9", rgbc(255, 0, 0)); text8(x + 10, y + 7 + j * 13, j & 1 ? "0471 83" : "TOTAL 9", rgbc(0, 0, 255)); text8(x + 8, y + 7 + j * 13, j & 1 ? "0471 83" : "TOTAL 9", rgbc(204, 255, 204)); } break;
+    case 10: r = 70; b = -60; k = 2; break;
+    case 11: m = 56; k = 3; break;
+    case 12: cor = 80; k = 4; break;
+    case 13: r = 40; b = -40; cor = 60; k = 2; break;
+    case 15: hline(x, x + w - 1, y + h / 2 - 1, GRAY(15)); hline(x, x + w - 1, y + h / 2, C_WHITE); hline(x, x + w - 1, y + h / 2 + 1, GRAY(15)); break;
+    case 16: for (j = 0; j < h; j++) { int o = SIN(j * 9) * 4 / 127, dk = (j / 20) & 1; hline(x + 12 + o, x + w - 13 + o, y + j, dk ? GRAY(5) : (j / 6) & 1 ? rgbc(102, 153, 204) : rgbc(153, 153, 102)); } break;
+    case 17: bars(x, y, w, h, 0); break;
+    case 20: s.sy = 70; r = 40; b = -40; k = 2; break;
+    case 21: s.tilt = 12; r = 50; b = -50; s.sx = s.sy = 84; k = 2; break;
+    default: line(x + 12, y + 10, x + 34, y + 10, GRAY(5)); line(x + 10, y + 14, x + 24, y + 14, GRAY(4)); break;            /* dead: only the room reflected in the glass */
+    }
+    if (k == 1) hatch1(x, y, w, h, &s, 0, 0, 0, 255, 255, 255);
+    if (k == 2) { hatch1(x, y, w, h, &s, r, 0, cor, 255, 0, 0); hatch1(x, y, w, h, &s, 0, 0, 0, 0, 255, 0); hatch1(x, y, w, h, &s, b, 0, -cor, 0, 0, 255); }
+    if (k == 3) { hatch1(x, y, w, h, &s, m, 0, 0, 255, 0, 255); hatch1(x, y, w, h, &s, 0, 0, 0, 0, 255, 0); }
+    if (k == 4) { hatch1(x, y, w, h, &s, 0, 0, cor, 255, 0, 0); hatch1(x, y, w, h, &s, 0, 0, 0, 0, 255, 0); hatch1(x, y, w, h, &s, 0, 0, -cor, 0, 0, 255); }
+    unclip();
+}
+static void counter_draw(int step, int good)
+{
+    static const u8 sky[4][6] = { { 24, 34, 74, 70, 84, 120 }, { 60, 76, 110, 120, 134, 150 }, { 90, 50, 110, 250, 150, 80 }, { 60, 44, 70, 190, 110, 60 } };
+    int i, j, x, y, s = season(week_now), lit; char t[20]; const u8 *k = sky[s];
+    unclip();
+    mix2(0, 0, SW, 300, rgbc(51, 51, 102), rgbc(0, 0, 51));                                     /* the wall, darker toward the counter */
+    for (i = 0; i < SW; i += 40) vline(i, 0, 299, rgbc(0, 0, 51));
+    /* window, street and lamps */
+    dfill(WX, WY, WW, WH, k[0], k[1], k[2], k[3], k[4], k[5]);
+    for (i = 0; i < 9; i++) {
+        x = WX + i * 32; j = 46 + (i * 47) % 44; fill(x, WY + WH - j, 30, j, rgbc(0, 0, 51)); lit = rgbc(255, 204, 102);
+        for (y = WY + WH - j + 6; y < WY + WH - 16; y += 11) { if ((x + y * 3) % 5 < 2) fill(x + 5, y, 5, 6, lit); if ((x * 3 + y) % 7 < 2) fill(x + 18, y, 5, 6, lit); }
+    }
+    fill(WX, WY + WH - 12, WW, 12, s == 0 ? rgbc(204, 204, 255) : rgbc(51, 51, 51));
+    for (i = 0; i < 2; i++) { x = WX + 58 + i * 170; fill(x, WY + WH - 78, 3, 68, C_BLACK); fill(x - 5, WY + WH - 82, 13, 5, rgbc(255, 255, 153)); for (j = 18; j > 0; j -= 3) { int q; for (q = 0; q < 24; q++) addrgb(x + 1 + COS(q * 11) * j / 127, WY + WH - 78 + SIN(q * 11) * j / 127, 70 - j * 3, 60 - j * 3, 20); } }
+    /* the sign on the glass, seen from inside: written backwards */
+    textbig(WX + 84, WY + 14, "ED'S TV", rgbc(255, 51, 102), 2);
+    for (y = WY + 14; y < WY + 46; y++) { u8 *p = back + (u32)y * SW + WX + 84; for (i = 0; i < 56; i++) { u8 q = p[i]; p[i] = p[111 - i]; p[111 - i] = q; } }
+    for (i = 0; i < 4; i++) bevel(WX - 4 + i, WY - 4 + i, WW + 8 - 2 * i, WH + 8 - 2 * i, rgbc(153, 102, 51), rgbc(51, 0, 0));
+    fill(WX + WW / 2 - 3, WY, 6, WH, rgbc(102, 51, 0)); vline(WX + WW / 2 - 3, WY, WY + WH - 1, rgbc(153, 102, 51));
+    /* calendar and clock on the wall */
+    fill(26, 14, 60, 38, C_BEIGE0 + 6); fill(26, 14, 60, 11, C_LEDR); text8(40, 16, "WEEK", C_WHITE); sprintf(t, "%d", week_now); text(56 - (int)strlen(t) * 4, 30, t, C_INK);
+    disc(552, 32, 17, C_BEIGE0 + 6); circle(552, 32, 17, C_BEIGE0 + 1); for (i = 0; i < 12; i++) pset(552 + COS(i * 21) * 14 / 127, 32 + SIN(i * 21) * 14 / 127, C_INK); line(552, 32, 552, 21, C_INK); line(552, 32, 560, 36, C_INK);
+    /* the counter */
+    mix2(0, 296, SW, 30, rgbc(153, 102, 51), rgbc(102, 51, 0)); hline(0, SW - 1, 296, rgbc(255, 204, 153)); hline(0, SW - 1, 297, rgbc(204, 153, 102));
+    mix2(0, 326, SW, SH - 326, rgbc(51, 0, 0), C_BLACK);
+    for (i = 0; i < 40; i++) { x = (i * 151) % SW; line(x, 300 + (i * 7) % 24, x + 30 + i % 40, 300 + (i * 7) % 24, rgbc(102, 51, 0)); }
+    disc(196, 292, 9, rgbc(204, 153, 51)); fill(186, 292, 21, 5, rgbc(153, 102, 0)); disc(193, 288, 2, rgbc(255, 255, 204)); fill(195, 281, 3, 4, rgbc(204, 153, 51));      /* the bell */
+    /* the set: shadow, case, screen, knobs */
+    fill(240, 298, 168, 6, rgbc(51, 0, 0));
+    if (step == 3 || step == 19 || step == 21) { mix2(234, 190, 176, 108, rgbc(153, 102, 51), rgbc(102, 51, 0)); for (i = 0; i < 6; i++) hline(236, 408, 196 + i * 17, rgbc(102, 51, 0)); }
+    else mix2(234, 190, 176, 108, step % 3 == 1 ? rgbc(204, 204, 153) : step % 3 == 2 ? rgbc(153, 153, 153) : rgbc(255, 153, 102), step % 3 == 1 ? rgbc(153, 153, 102) : step % 3 == 2 ? rgbc(102, 102, 102) : rgbc(204, 102, 51));
+    bevel(234, 190, 176, 108, C_WHITE, C_BLACK); bevel(235, 191, 174, 106, rgbc(255, 204, 153), rgbc(51, 0, 0));
+    fill(242, 197, 120, 92, C_BLACK); bevel(242, 197, 120, 92, C_BLACK, GRAY(14));
+    screen_of(step, 246, 201, 112, 84, good);
+    for (i = 0; i < 2; i++) { disc(386, 212 + i * 26, 9, GRAY(5)); disc(385, 211 + i * 26, 6, GRAY(13)); line(385, 211 + i * 26, 389, 206 + i * 26, C_WHITE); }
+    for (i = 0; i < 7; i++) hline(374, 398, 256 + i * 5, C_BLACK);
+    disc(386, 293, 2, good ? C_LEDG : C_LEDR);
+    line(270, 190, 236, 150, GRAY(18)); line(300, 190, 344, 146, GRAY(18)); disc(236, 150, 2, C_WHITE); disc(344, 146, 2, C_WHITE);           /* rabbit ears */
+    line(372, 190, 380, 204, GRAY(20));
+    if (!cbuf) cbuf = (u8 *)malloc((u32)SW * SH);
+    if (cbuf) memcpy(cbuf, back, (u32)SW * SH);
+}
+static void unpaint(int x, int y, int w, int h) { int j; if (!cbuf) return; for (j = 0; j < h; j++) memcpy(back + (u32)(y + j) * SW + x, cbuf + (u32)(y + j) * SW + x, w); }
+/* rain, snow or the evening sun's dust, in the part of the window above the set */
+static void weather(u32 now)
+{
+    int i, s = season(week_now), f = (int)(now / 40), h = 104;
+    unpaint(WX, WY, WW, h); clip(WX, WY, WX + WW - 1, WY + h - 1);
+    if (s == 0) for (i = 0; i < 46; i++) { int y = (i * 61 + f * (1 + i % 3) / 2) % WH, x = (i * 97 + SIN(y * 3 + i * 40) * 6 / 127 + WW) % WW; fill(WX + x, WY + y, 1 + (i & 1), 1 + (i & 1), C_WHITE); }
+    else if (s == 2) for (i = 0; i < 14; i++) { int y = (i * 61 + 400 - (f / 3) % 400) % WH, x = (i * 83 + SIN(y * 2 + i * 30) * 10 / 127 + WW) % WW; pset(WX + x, WY + y, rgbc(255, 255, 153)); }
+    else for (i = 0; i < 34; i++) { int x = (i * 53 + f * 2) % (WW + 20), y = (i * 97 + f * 9) % WH; line(WX + WW - x, WY + y, WX + WW - x - 2, WY + y + 8, rgbc(153, 153, 204)); }
+    unclip();
+}
+static void face(int who, int mood, int blink, int talk, int x) { if (who == NWHO) cat_portrait(blink, x, 60); else portrait(who, mood, blink, talk, x, 60); }
+/* One speaker's lines, typed out. Returns 1 to go on, 0 for ESC. */
+static int page(int who, int mood, int x, const char *const *ln, int max, const char *prompt)
+{
+    int n = 0, i, total = 0, shown = 0, want, skip = 0, k, m, b, om = -1, ob = -1, l = 0, c = 0; u32 t0 = ms_now(), tw = 0, now; char t[60];
+    while (n < max && ln[n]) total += (int)strlen(ln[n++]);
+    unpaint(0, 326, SW, SH - 326);
+    fill(12, 340, 616, 132, C_INK); bevel(12, 340, 616, 132, C_PANELH, C_BLACK); box(14, 342, 612, 128, C_PANEL);
+    if (who == NWHO) strcpy(t, "BIAS, the shop cat"); else sprintf(t, "%s, %s", who_[who].name, who_[who].role);
+    i = x < 320 ? 24 : SW - 40 - (int)strlen(t) * 8;
+    fill(i, 330, (int)strlen(t) * 8 + 16, 20, C_AMBER); bevel(i, 330, (int)strlen(t) * 8 + 16, 20, C_WHITE, rgbc(102, 51, 0)); text(i + 8, 332, t, C_INK);
+    for (;;) {
+        now = ms_now();
+        want = skip ? total : (int)((now - t0) / 26); if (want > total) want = total;
+        while (shown < want) { char q[2]; while (l < n && !ln[l][c]) { l++; c = 0; } if (l >= n) break; q[0] = ln[l][c]; q[1] = 0; text(30 + c * 8, 358 + l * 20, q, C_WHITE); c++; shown++; }
+        m = shown < total ? (int)((now / 120) & 1) * 4 : 0; b = shown >= total && now % 3700 < 140;
+        if (m != om || b != ob) { face(who, mood, b, m, x); om = m; ob = b; }
+        if (shown >= total && prompt) { text8(30, 456, prompt, C_SEL); }
+        if (now - tw > 70 || !tw) { weather(now); tw = now; }
+        vid_vsync(); vid_present();
+        k = key_get();
+        if (k == K_ESC) return 0;
+        if (k == K_F12) vid_shot("COUNTER.BMP");
+        else if (k == K_ENTER || k == ' ') { if (shown < total) skip = 1; else return 1; }
+    }
+}
+int story_before(int step, int week, const char *setname)
+{
+    const Tale *q; int second;
+    if (step < 0 || step >= NTALE) return 1;
+    (void)setname; q = &tale[step]; week_now = week; second = q->who == ED ? NWHO : ED;
+    snd_song(SONG_SHOP); counter_draw(step, 0); snd_sfx(SFX_OK);
+    face(q->who, q->mood, 0, 0, 24); face(second, 0, 0, 0, 488);
+    if (!page(q->who, q->mood, 24, q->in, 4, "ENTER")) return 0;
+    snd_sfx(SFX_CLICK);
+    return page(second, 0, 488, q->ed, 3, "ENTER  take it to the bench        ESC  back to the board");
+}
+void story_after(int step, int st)
+{
+    static const char *no[2] = { "Not yet, then. I can leave it with you another night.", 0 };
+    static const char *edno[3] = { "Nobody gets them all the first time. It will still be on the bench in the", "morning, and it will be easier. It always is.", 0 };
+    const Tale *q; const char *one[2]; int mood;
+    if (step < 0 || step >= NTALE) return;
+    q = &tale[step]; mood = st >= 2 ? 2 : st == 1 ? 0 : 1; one[1] = 0;
+    snd_song(SONG_SHOP); counter_draw(step, st > 0); snd_sfx(SFX_OK);
+    face(q->who, mood, 0, 0, 24); face(ED, st > 0 ? 2 : 0, 0, 0, 488);
+    if (st >= 3) page(q->who, mood, 24, q->out, 2, "ENTER");
+    else if (st > 0) { one[0] = st == 2 ? say2[q->who] : say1[q->who]; page(q->who, mood, 24, one, 1, "ENTER"); }
+    else page(q->who, mood, 24, no, 1, "ENTER");
+    snd_sfx(SFX_CLICK);
+    page(ED, st > 0 ? 2 : 0, 488, st > 0 ? q->why : edno, 3, "ENTER");
+}
+/* New Year's Eve: every mended set in the window, everyone who brought one, and the keys. */
+void year_end(int got, int max)
+{
+    static const char *rank[4] = { "APPRENTICE, PAID IN FULL", "JOURNEYMAN", "TECHNICIAN", "MASTER TECHNICIAN" };
+    static const char *bye[4] = { "Twenty-two sets came in broken, and twenty-two went home.", "I am sixty-four and my back says seventy. The keys are on the hook.", "The shop is yours in the morning. Keep the kettle. Feed the cat.", 0 };
+    int i, j, w, pc = max > 0 ? got * 100 / max : 0, r = pc >= 95 ? 3 : pc >= 75 ? 2 : pc >= 50 ? 1 : 0, k; u32 t0 = ms_now(), tw = 0; char t[80];
+    unclip(); snd_song(SONG_TITLE);
+    mix2(0, 0, SW, 210, C_BLACK, rgbc(0, 0, 51)); mix2(0, 210, SW, SH - 210, rgbc(51, 0, 51), C_BLACK);
+    for (i = 0; i < 60; i++) pset((i * 173) % SW, (i * 59) % 90, GRAY(10 + i % 12));
+    /* two shelves of sets, all showing the same card */
+    for (j = 0; j < 2; j++) {
+        mix2(20, 122 + j * 66, 600, 8, rgbc(153, 102, 51), rgbc(102, 51, 0));
+        for (i = 0; i < 11; i++) { int x = 28 + i * 54, y = 76 + j * 66; fill(x, y, 46, 46, i % 3 == 0 ? rgbc(153, 102, 51) : i % 3 == 1 ? rgbc(102, 102, 102) : rgbc(204, 102, 51)); bevel(x, y, 46, 46, C_WHITE, C_BLACK); screen_of(0, x + 4, y + 5, 38, 30, 1); disc(x + 38, y + 40, 2, C_LEDG); }
+    }
+    textbig(320 - 14 * 12, 8, "HAPPY NEW YEAR", C_AMBER, 3); textbig(320 - 5 * 8, 52, "1983", C_WHITE, 1);
+    for (i = 0; i < 12; i++) {                /* everyone, at half size */
+        int x = 8 + i * 52; const u8 *s; portrait(i, 2, 0, 0, 0, 300);
+        for (k = 0, j = 0; j < NCACHE; j++) if (pk[j] == 1 + i * 64 + 2 * 16 && pc_[j]) k = j + 1;
+        mix2(0, 300, 128, 160, rgbc(51, 0, 51), C_BLACK);
+        if (k) { s = pc_[k - 1]; for (j = 0; j < 80; j++) for (w = 0; w < 50; w++) back[(u32)(212 + j) * SW + x + w] = s[(u32)(j * 2) * 128 + 14 + w * 2]; }
+        box(x - 1, 211, 52, 82, GRAY(14));
+    }
+    mix2(0, 296, SW, SH - 296, rgbc(51, 0, 51), C_BLACK);
+    fill(40, 304, 560, 160, C_INK); bevel(40, 304, 560, 160, C_PANELH, C_BLACK); box(43, 307, 554, 154, C_AMBER);
+    text(56, 314, "ED:", C_AMBER); for (i = 0; i < 3; i++) text(56, 332 + i * 18, bye[i], C_WHITE);
+    sprintf(t, "%d stars of %d", got, max); text(56, 394, t, C_SEL); textbig(320 - (int)strlen(rank[r]) * 8, 412, rank[r], C_AMBER, 2);
+    text8(56, 450, "THE OPEN SHOP is waiting on the main menu.          ENTER", C_LEDG);
+    if (!cbuf) cbuf = (u8 *)malloc((u32)SW * SH);
+    if (cbuf) memcpy(cbuf, back, (u32)SW * SH);
+    snd_jingle(JING_WIN);
+    for (;;) {                                /* fireworks over the roof */
+        u32 now = ms_now();
+        if (now - tw > 60 || !tw) {
+            tw = now; unpaint(0, 0, SW, 76); clip(0, 0, SW - 1, 75);
+            for (i = 0; i < 3; i++) {
+                int age = (int)((now - t0 + i * 700) % 2100), n = (int)((now - t0 + i * 700) / 2100), x = (n * 197 + i * 233 + 60) % SW, y = 18 + (n * 31 + i * 17) % 40, rr = age / 45, q;
+                if (age < 1500) for (q = 0; q < 20; q++) { int a = q * 13 + n * 7, px = x + COS(a) * rr / 127, py = y + SIN(a) * rr / 127 + age * age / 160000; int v = 255 - age / 7; addrgb(px, py, n % 3 == 0 ? v : v / 3, n % 3 == 1 ? v : v / 2, n % 3 == 2 ? v : v / 3); addrgb(px + 1, py, v / 2, v / 2, v / 2); }
+            }
+            unclip(); vid_vsync(); vid_present();
+        }
+        k = key_get();
+        if (k == K_F12) vid_shot("YEAREND.BMP");
+        else if (k == K_ENTER || k == K_ESC || k == ' ') return;
+        if (!k) vid_vsync();
+    }
+}

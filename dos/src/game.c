@@ -177,14 +177,18 @@ int grp_used(int g)
     }
 }
 static int rsign(void) { return (rand() & 1) ? 1 : -1; }
+/* Some customers say which way it is wrong; then the fault has to agree. For each control up to CT_BRIGHT: 0 either way,
+   1 the set starts low (narrow, short, dark), -1 it starts high (wide, tall and low on the screen, black gone grey). */
+static signed char told[CT_BRIGHT + 1];
+static int fsign(int c) { return told[c] ? told[c] : rsign(); }
 static void setup_job(u32 m)
 {
     int i, n;
     faultmask = m;
     memset(val, 0, sizeof val); memset(ideal, 0, sizeof ideal);
-    for (i = 0; i < 7; i++) if (m & (1ul << i)) ideal[CT_HS + i] = rsign() * (3 + rand() % 7);
+    for (i = 0; i < 7; i++) if (m & (1ul << i)) ideal[CT_HS + i] = fsign(CT_HS + i) * (3 + rand() % 7);
     if (m & F_FOCUS) ideal[CT_FOCUS] = rsign() * (6 + rand() % 9);
-    if (m & F_BRIGHT) ideal[CT_BRIGHT] = rsign() * (3 + rand() % 5);
+    if (m & F_BRIGHT) ideal[CT_BRIGHT] = fsign(CT_BRIGHT) * (3 + rand() % 5);
     if (m & F_PUR) { ideal[CT_PURA] = rand() % 24; ideal[CT_PURS] = 3 + rand() % 6; }
     if (m & F_P4) { ideal[CT_P4A] = rand() % 24; ideal[CT_P4S] = 3 + rand() % 6; }
     if (m & F_P6) { ideal[CT_P6A] = rand() % 24; ideal[CT_P6S] = 3 + rand() % 6; }
@@ -746,7 +750,9 @@ static void career(void)
             if (story_before(cur, steps[cur].week, step_name(cur))) {
                 if (steps[cur].chap < 6 && (cur == 0 || steps[cur].chap != steps[cur - 1].chap) && !stars[cur]) manual_page(steps[cur].chap);
                 if (steps[cur].kind) { snd_song(SONG_FAULT); st = fault_job(steps[cur].idx, diff); }
-                else { sprintf(t, "%d. %s", cur + 1, step_name(cur)); st = bench(t, jobs[steps[cur].idx].faults, jobs[steps[cur].idx].par, jobs[steps[cur].idx].pat); }
+                else { sprintf(t, "%d. %s", cur + 1, step_name(cur)); memset(told, 0, sizeof told);
+                    if (cur == 2) told[CT_HS] = 1; if (cur == 3) told[CT_VS] = told[CT_VC] = -1; if (cur == 4) told[CT_BRIGHT] = -1; if (cur == 5) told[CT_BRIGHT] = 1;
+                    st = bench(t, jobs[steps[cur].idx].faults, jobs[steps[cur].idx].par, jobs[steps[cur].idx].pat); memset(told, 0, sizeof told); }
                 snd_song(SONG_SHOP); pal_apply(64, 7);
                 if (st >= 0) story_after(cur, st);
                 if (st > stars[cur]) { stars[cur] = (u8)st; save(); }

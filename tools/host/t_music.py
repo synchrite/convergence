@@ -112,13 +112,43 @@ static double inc(int o, int ch)
     int f = off[o], fn = R[0xA0 + ch] | (R[0xB0 + ch] & 3) << 8; double v = fn * ldexp(1, (R[0xB0 + ch] >> 2 & 7) - 20) * ml[R[0x20 + f] & 15];
     return R[0x20 + f] & 64 ? v * (1 + 0.004 * sin(6.2832 * 6.1 * lfo_t)) : v;
 }
+/* Do the first nch channels hold the instruments of the kit that is playing? */
+static int kit_ok(int nch)
+{
+    int c, bad = 0;
+    for (c = 0; c < nch; c++) {
+        const Ins *p = &ins[mus.k->in[c]]; int m = opoff[c], l = R[0x43 + m];
+        if (R[0x20 + m] != p->mc || R[0x23 + m] != p->cc || R[0x40 + m] != p->ml || R[0x60 + m] != p->mad || R[0x63 + m] != p->cad ||
+            R[0x80 + m] != p->msr || R[0x83 + m] != p->csr || R[0xE0 + m] != p->mw || R[0xC0 + c] != p->fb || (l != mus.lev[c] && l != mus.acc[c])) bad++;
+    }
+    return bad;
+}
+/* Play each jingle across every section change and see that the music gets its channels back. */
+static int jingles(int n, int per)
+{
+    int j, k, t, bad = 0;
+    for (j = 0; j < 3; j++) {
+        snd_song(0); snd_song(n);
+        for (k = 0; k < mus.s->norder; k++) {
+            for (t = 0; t < per - 40; t++) snd_tick();
+            snd_jingle(j);
+            for (t = 0; t < 40; t++) snd_tick();
+            while (jin.on) { bad += kit_ok(3); snd_tick(); t++; }
+            bad += kit_ok(5);
+            for (; t < per; t++) snd_tick();
+        }
+    }
+    return bad;
+}
 int main(int argc, char **argv)
 {
     static const int so[9] = { 0, 1, 2, 8, 9, 10, 16, 17, 18 };
     int n = atoi(argv[1]), ticks = atoi(argv[2]), t, i, ch; double due = 0, done = 0; long most = 0, tot = 0; FILE *fo = fopen(argv[3], "wb");
     for (i = 0; i < 9; i++) { off[2 * i] = so[i]; off[2 * i + 1] = so[i] + 3; }
     for (i = 0; i < 18; i++) op[i].env = 96;
-    snd_adlib = 1; opl_reset(); snd_song(n);
+    snd_adlib = 1; opl_reset();
+    if (argc > 4) { printf("%d\n", jingles(n, atoi(argv[4]))); return 0; }
+    snd_song(n);
     for (t = 0; t < ticks; t++) {
         nwr = 0; snd_tick(); tot += nwr; if (nwr > most) most = nwr;
         for (due += 49716 * 8192 / 1193182.0; done < due; done++) {
@@ -216,6 +246,18 @@ for si, (nm, lens, order, loop) in enumerate(songs):
     print('  as heard (A weighted) ' + '  '.join('%d-%d %.0f%%' % (a, b, 100 * pa[(f >= a) & (f < b)].sum()) for a, b in BANDS[1:]))
     check(pct[0] < 20, 'under 20%% of the energy is below 60 Hz: %.1f%%' % pct[0])
     check(pk < 1.0, 'no clipping: peak %.2f of full scale' % pk)
+    bt = np.cumsum([0] + lens * 16)[:64]; bite = []                    # the bass: is it bright at the start of a note and round after?
+    for i, o in enumerate(order):
+        b = trk[sect[o][0]]
+        for p1 in range(63):
+            if b[p1] > 127 and b[p1 + 1] == 0:
+                a = int((i * sum(lens) * 16 + bt[p1]) * TICK * RATE); cen = []
+                for t0 in (0.0, 0.12):
+                    z = x[a + int(t0 * RATE):a + int((t0 + 0.06) * RATE), 0]; q = np.abs(np.fft.rfft(z * np.hanning(len(z)), 8192)) ** 2
+                    cen.append((q * np.fft.rfftfreq(8192, 1 / RATE)).sum() / (q.sum() + 1e-12))
+                bite.append(cen)
+    bite = np.mean(bite, 0)
+    check(bite[0] > 1.15 * bite[1], 'the bass closes from bright to round: centre of energy %d Hz at the start of a note, %d Hz after 0.12 s' % tuple(bite))
     rms = [db(np.sqrt((x[:, i] ** 2).mean())) for i in range(6)]
     print('  voices, dB ' + '  '.join('%s %.1f' % (STEM[i], rms[i]) for i in range(6)))
     L = secs * RATE; lev = []
@@ -225,6 +267,8 @@ for si, (nm, lens, order, loop) in enumerate(songs):
     ref = max(lev); lev = [v - ref for v in lev]
     print('  loudness by section (A weighted, dB under the loudest)'); print('    ' + '\n    '.join('%2d %-32s %5.1f %s' % (i, sname[o], v, '#' * max(0, int(30 + 2 * v))) for i, (o, v) in enumerate(zip(order, lev))))
     check(max(lev) - min(lev) >= 3, 'sections differ in loudness by %.1f dB' % (max(lev) - min(lev)))
+    bad = int(subprocess.run([str(tmp / 'chip'), str(si + 1), '0', str(tmp / 'raw'), str(sum(lens) * 16)], check=True, capture_output=True, text=True).stdout)
+    check(bad == 0, 'jingles over every section change give the channels back' + (': %d wrong' % bad if bad else ''))
     print('  chip writes: %s in the busiest tick (about %.1f ms on the real card), %.1f a tick on average' % (r[0], int(r[0]) * 0.045, int(r[1]) / ticks))
 print('\n%s' % ('FAILED: %d' % len(fails) if fails else 'all checks passed'), '- WAV files in', OUT)
 sys.exit(1 if fails else 0)
