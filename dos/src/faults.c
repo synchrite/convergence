@@ -9,7 +9,7 @@ enum { N_TP1, N_TP2, N_TP3, N_TP4, N_TP5, N_TP6, N_TP7, N_TP8, N_TP9, N_TP10, N_
        P_Q6, P_Q7, P_Q8, NN };
 enum { B_MAINS, B_REG, B_OSC, B_OUT, B_FLD, B_VID, NBLK };
 enum { OK_, SHORT_, OPEN_, DRY_, JOINT_ };          /* states of a part */
-typedef struct { short x, y, rx, ry; int blk; const char *tag, *what; int cents, mins, near; } Node;
+typedef struct { short x, y, rx, ry; int blk; const char *tag, *what; int cents, mins, anode; } Node;
 static const Node nd[NN] = {
  { 210, 58, 7, 7, B_MAINS, "TP1", "raw DC from the bridge rectifier", 0, 0, 0 },
  { 418, 58, 7, 7, B_REG, "TP2", "regulated B+, the main supply", 0, 0, 0 },
@@ -625,7 +625,7 @@ static int replace(void)                                                 /* R; 1
     const Node *n = &nd[cur]; char t[200];
     if (cur < P_F1) { say(cur == N_HV ? "That is the tube's lead. The tube is good. It is the most expensive thing here, so keep it good." : "A test point is a brass pin. It has never failed anybody. Choose a part.", GRAY(19)); return 0; }
     if (power) { mins += 1; snd_sfx(SFX_BUZZ); say("Ed coughs. The mains is still on. The iron is earthed, the set is not and you are in between. P first.", C_SEL); return 0; }
-    if (n->near && charged) {
+    if (n->anode && charged) {
         slips++; charged = 0; mins += 3; snd_sfx(SFX_BUZZ); flash(153, 204, 255);
         say("ZZAP. The tube has kept its charge and you have found it. You are fine; your hair needs a minute. The tube is discharged now. Next time: C first.", C_LEDR); return 0; }
     cost += n->cents; mins += n->mins; snd_sfx(SFX_CLICK);
@@ -639,7 +639,7 @@ static void solder(void)
 {
     if (cur < P_F1) { say("Nothing to solder there. Choose a part.", GRAY(19)); return; }
     if (power) { mins += 1; snd_sfx(SFX_BUZZ); say("Not with the mains on. The iron has an opinion about this and so has Ed. P first.", C_SEL); return; }
-    if (nd[cur].near && charged) { replace(); return; }                  /* same hands, same place, same jolt */
+    if (nd[cur].anode && charged) { replace(); return; }                  /* same hands, same place, same jolt */
     mins += 3; snd_sfx(SFX_CLICK);
     if (bad[cur] == JOINT_) { bad[cur] = 0; snd_sfx(SFX_OK); say("There was a fine grey ring round one pin. A touch of the iron, a little solder, and it shines. No parts needed. Switch on.", rgbc(153, 255, 153)); }
     else say("The joints were good. Now they are good and shiny.", GRAY(19));
