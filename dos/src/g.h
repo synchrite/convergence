@@ -36,7 +36,7 @@ void vec_res(int a, int *x, int *y); /* residual of a ring pair, 127 = one sprea
 
 /* text.c */
 typedef struct { const char *name; const char *ticket[3]; u32 faults; int par; int pat; } Job;
-#define NJOB 10
+#define NJOB 16
 extern const Job jobs[NJOB];
 extern const char *handbook[]; extern const int handbook_pages;
 extern const char *tp_name[]; extern const char *tp_help[][6]; extern const int tp_count;
@@ -60,6 +60,37 @@ extern const char *tp_name[]; extern const char *tp_help[][6]; extern const int 
 /* shop.c */
 int shop_scene(int week, const char *name, const char *cust, const char *note1, const char *note2, int par, const char *level);
 void manual_page(int ch);
+
+/* closeup.c: the workbench close-up. Drawn into the left part of the bench screen, x 8..463, y 30..383. */
+void cu_back_draw(int control, int turn);      /* the set from behind, the right tool on the part that CT_xxx adjusts; turn = its val, so the tool turns */
+const char *cu_part(int control);              /* what is being touched, and with which tool: one line, 74 characters at most */
+void cu_loupe_draw(int fx, int fy);            /* a loupe on the glass at face position fx, fy: phosphor stripes, slots and beam landing, from val and ideal */
+void cu_phosphor(int fx, int fy);              /* full left area: the phosphor under a microscope at that place */
+
+/* faults.c: chapter 6, fault finding with meter and scope */
+extern const int fault_count;
+const char *fault_name(int n);                 /* short name of the set, 24 characters at most */
+const char *fault_line(int n, int i);          /* i 0: what the customer says, 1 and 2: workshop notes; 74 characters at most */
+int fault_job(int n, int level);               /* level 0..2. Returns stars 1..3, 0 = failed, -1 = given up */
+
+/* openshop.c: the open shop after the year */
+void open_shop(int level);
+void openshop_save(FILE *f);
+void openshop_load(FILE *f);
+/* provided by game.c for it: run one alignment job on the service bench; stars 1..3, 0 failed, -1 given up */
+int run_bench_job(const char *title, u32 faults, int par_seconds, int pattern_);
+
+/* people.c: customers, Ed, and what they say */
+void person_draw(int who, int mood, int x, int y);   /* a 128 x 160 portrait; mood 0 neutral, 1 worried, 2 delighted, 3 annoyed */
+int  story_before(int step, int week, const char *setname);   /* the counter scene when a set comes in. 1 = take it, 0 = back */
+void story_after(int step, int stars);               /* the customer collects the set */
+void year_end(int stars_got, int stars_max);         /* the end of the year */
+
+/* scenes.c: pre-rendered pictures. Colours 0..215 are the picture's own palette while one is shown. */
+int  scene_load(int id);                       /* unpack picture id into back; sets the palette. 0 = ok, 1 = no such picture */
+void scene_leave(void);                        /* put the normal palette back (call before drawing anything else) */
+int  scene_rgb(int r, int g, int b);           /* nearest colour in the picture's palette, for drawing on top */
+enum { SCN_TITLE, SCN_SHOP, SCN_COUNTER, NSCENE };
 
 /* patterns.c */
 void testpatterns(void);

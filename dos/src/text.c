@@ -108,19 +108,25 @@ const Ctl ctl[NCTL] = {
  STRIP("STRIP 6:00", "6 o'clock"), STRIP("STRIP 7:30", "7:30"), STRIP("STRIP 9:00", "9 o'clock"), STRIP("STRIP 10:30", "10:30")
 };
 
-/* One new idea per job, and never more than two controls on the panel until the last job. */
+/* The alignment jobs of the year, in order. One new idea at a time; two controls on most. The words the
+   customers say at the counter are in people.c; these are the lines on the ticket. */
 const Job jobs[NJOB] = {
  { "PORTABLE 12 INCH", { "\"The picture sits over to one side.\"", "One control. Move the picture until the margins match.", "" }, F_HC, 45, PAT_HATCH },
  { "OFFICE 14 INCH", { "\"Everything leans.\"", "The yoke has slipped round on the neck. One control: tilt.", "" }, F_TILT, 45, PAT_HATCH },
  { "DRAUGHTSMAN'S 17 INCH", { "\"Straight lines bow at the sides, and it is too narrow.\"", "Two controls: straighten the sides, then set the width.", "" }, F_PIN | F_HS, 90, PAT_HATCH },
+ { "THE CHAPEL HALL SET", { "\"The hymn numbers run off the bottom and every circle is an egg.\"", "Height and vertical centre. Centre first, then make the circle round.", "" }, F_VS | F_VC, 90, PAT_HATCH },
  { "GAMER'S 15 INCH", { "\"Text is fuzzy and dark scenes are grey.\"", "Focus on the crosshatch, black level on the PLUGE pattern (F5).", "" }, F_FOCUS | F_BRIGHT, 90, PAT_HATCH },
- { "THE HI-FI SPEAKER", { "\"There is a purple cloud in one corner since I moved my speakers.\"", "The shadow mask is magnetised. Check a field pattern (F3, F4).", "Press D to degauss. Nothing else is wrong." }, F_MAGNET, 45, PAT_WHITE },
- { "MOVED HOUSE", { "\"The red is not red on one side, even after degaussing.\"", "Degauss anyway, then set the purity rings on the red field (F3).", "" }, F_MAGNET | F_PUR, 150, PAT_RED },
+ { "THE NIGHT WATCHMAN", { "\"I cannot see into the dark corners of the car park.\"", "Black level alone. PLUGE pattern: the second bar must just show.", "" }, F_BRIGHT, 60, PAT_PLUGE },
+ { "THE HI-FI SPEAKER", { "\"There is a purple cloud in one corner since I moved my speakers.\"", "The shadow mask is magnetised. Press D to degauss. Nothing else is wrong.", "" }, F_MAGNET, 45, PAT_WHITE },
+ { "MOVED HOUSE", { "\"The red is not red on one side.\"", "Already degaussed. Purity rings, on the red field (F3): spread, then turn.", "" }, F_PUR, 120, PAT_RED },
+ { "THE WEATHER STATION", { "\"The storms come out the wrong colour.\"", "Two purity faults, one on top of the other. Which one do you clear first?", "" }, F_MAGNET | F_PUR, 150, PAT_RED },
  { "COLOUR GHOSTS", { "\"White letters have a red shadow one side and blue the other.\"", "Static convergence: the four-pole rings. Spread, then turn.", "" }, F_P4, 150, PAT_HATCH },
  { "MORE GHOSTS", { "\"Now there are three of everything.\"", "Four-pole first to make magenta, then six-pole onto green.", "" }, F_P4 | F_P6, 240, PAT_DOTS },
+ { "THE TRAVEL AGENT", { "\"Every departure has a green twin.\"", "Red and blue already agree with each other. Six-pole rings only.", "" }, F_P6, 150, PAT_HATCH },
  { "CORNER FRINGES", { "\"The middle is perfect but one corner has fringes.\"", "One strip, at the place nearest the bad corner.", "" }, F_STRIP1, 150, PAT_HATCH },
- { "THE WORKS", { "\"It fell off the van.\"", "Five things, in the order a technician does them: degauss, tilt,", "focus, the four-pole rings, then one strip." },
-   F_TILT | F_FOCUS | F_MAGNET | F_P4 | F_STRIP1, 420, PAT_HATCH }
+ { "THE STUDIO MONITOR", { "\"On air in an hour, and the faces have edges.\"", "The centre with the four-pole rings. Only then the edge, with one strip.", "" }, F_P4 | F_STRIP1, 240, PAT_HATCH },
+ { "THE PAWN SHOP LOT", { "\"It was cheap.\"", "Height, focus and a ghost. Nobody will tell you the order this time.", "" }, F_VS | F_FOCUS | F_P4, 300, PAT_HATCH },
+ { "THE WORKS", { "\"It fell off the van.\"", "Degauss, tilt, focus, the four-pole rings, then one strip.", "" }, F_TILT | F_FOCUS | F_MAGNET | F_P4 | F_STRIP1, 420, PAT_HATCH }
 };
 
 const char *handbook[] = {
@@ -197,7 +203,41 @@ const char *handbook[] = {
  "           /NOSOUND  no sound at all\n"
  "           /NOSB     no Sound Blaster    /NOADLIB  no FM music\n\n"
  "The simulated monitor is a teaching model. Real sets differ in where the\n"
- "controls are and how they interact. Use the service manual for yours."
+ "controls are and how they interact. Use the service manual for yours.",
+
+ "FINDING A FAULT\n\n"
+ "A fault is found by measuring, not by changing parts until it goes away.\n\n"
+ "  1. LOOK. Burnt resistors, bulging capacitors, a ring round a solder joint.\n"
+ "  2. POWER. The fuse, the raw DC after the rectifier, then the regulated B+.\n"
+ "  3. HALVE IT. Pick a point in the middle. Good there? The fault is after it.\n"
+ "     Bad there? It is before it. Three measurements find one stage in eight.\n"
+ "  4. LOADS. If B+ is missing, something may be dragging it down. Power off,\n"
+ "     and measure the resistance of what it feeds.\n"
+ "  5. WHY. A blown fuse or a burnt resistor is usually the victim. Find what\n"
+ "     killed it before you fit another.\n\n"
+ "What fails, most often first: electrolytic capacitors (heat dries them out),\n"
+ "solder joints on hot or heavy parts (they crack from heating and cooling),\n"
+ "the line output transistor (it works hardest), the flyback transformer, and\n"
+ "last of all the tube, whose cathodes wear out over ten thousand hours.\n\n"
+ "The anode holds its charge for days. Discharge it before you go near it.",
+
+ "THE SERVICE BENCH, KEY BY KEY\n\n"
+ "  Up, Down        choose a control\n"
+ "  Left, Right     turn it (Page Up and Page Down: bigger steps)\n"
+ "  Tab             strips, when the job has them\n"
+ "  F1 to F5        crosshatch, dots, red field, white field, PLUGE\n"
+ "  B               go behind the set: see which part you are turning, with\n"
+ "                  the picture in a mirror\n"
+ "  Z               a loupe on the glass; 8 2 4 6 move it\n"
+ "  X               that place under a microscope: the phosphor stripes and\n"
+ "                  where each beam lands on them\n"
+ "  D               degauss\n"
+ "  H               a hint (it costs a star)\n"
+ "  M               music on or off\n"
+ "  Enter           ship the set\n"
+ "  Esc             give the job up\n\n"
+ "In a tube with stripes, a landing error up or down the stripe does no harm.\n"
+ "Only sideways matters. The microscope shows why."
 };
 const int handbook_pages = sizeof handbook / sizeof handbook[0];
 

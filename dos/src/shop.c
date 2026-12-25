@@ -68,7 +68,7 @@ int shop_scene(int week, const char *name, const char *cust, const char *note1, 
 
 /* ---------------- the mentor's service-manual page ---------------- */
 typedef struct { const char *title, *step[6], *fig; } Page;
-static const Page pages[5] = {
+static const Page pages[6] = {
  { "CHAPTER 1   GEOMETRY",
    { "1. Show the crosshatch. Every line should be straight and evenly spaced.", "2. CENTRE first: equal margins left and right, top and bottom.",
      "3. Then SIZE: the grid just inside the bezel, the circle round.", "4. TILT: the yoke has turned on the neck. Level the lines to the bezel.",
@@ -88,7 +88,11 @@ static const Page pages[5] = {
  { "CHAPTER 5   DYNAMIC CONVERGENCE",
    { "1. Only when the centre is white. Edges come after the centre, always.", "2. Opposite edges split opposite ways: tilt the yoke.",
      "3. One corner left: a magnetic strip on the glass under the yoke,", "   at the place nearest the bad corner. Try one face, then the other.",
-     "4. Use as few strips as you can. Each one disturbs its neighbours.", "Wedge the yoke and seal the rings with paint when it is right." }, "STRIP" } };
+     "4. Use as few strips as you can. Each one disturbs its neighbours.", "Wedge the yoke and seal the rings with paint when it is right." }, "STRIP" },
+ { "CHAPTER 6   FINDING A FAULT",
+   { "1. LOOK first: burnt parts, bulging capacitors, cracked rings of solder.", "2. POWER: the fuse, the raw DC, then the regulated B+. In that order.",
+     "3. HALVE it. Measure in the middle: is it good before or after this point?", "4. No B+? Something may be dragging it down. Power OFF, measure the load.",
+     "5. DISCHARGE the tube before you go near the anode. It bites for days.", "A blown fuse is the victim. Find what blew it before you fit another." }, "METER" } };
 static void fig(const char *k, int x, int y)
 {
     int c = rgbc(200, 230, 255), i;
@@ -96,6 +100,7 @@ static void fig(const char *k, int x, int y)
     else if (!strcmp(k, "PLUGE")) { fill(x, y, 150, 110, GRAY(1)); fill(x + 10, y + 10, 18, 90, GRAY(0)); fill(x + 36, y + 10, 18, 90, GRAY(2)); for (i = 0; i < 4; i++) fill(x + 70 + i * 20, y + 10, 18, 90, GRAY(4 + i * 6)); box(x, y, 150, 110, c); text8(x, y + 116, "Fig. 2  PLUGE", c); }
     else if (!strcmp(k, "PUR")) { box(x, y, 150, 110, c); fill(x + 1, y + 1, 148, 108, rgbc(170, 30, 30)); disc(x + 110, y + 30, 22, rgbc(170, 40, 120)); text8(x, y + 116, "Fig. 3  red field, tinted", c); }
     else if (!strcmp(k, "RINGS")) { for (i = 0; i < 3; i++) circle(x + 75, y + 55, 20 + i * 14, c); disc(x + 63, y + 55, 4, rgbc(80, 140, 255)); disc(x + 75, y + 55, 4, rgbc(80, 255, 120)); disc(x + 87, y + 55, 4, rgbc(255, 80, 80)); text8(x, y + 116, "Fig. 4  rings on the neck", c); }
+    else if (!strcmp(k, "METER")) { box(x + 30, y, 90, 104, c); box(x + 38, y + 8, 74, 40, c); for (i = 0; i <= 10; i++) { int a = 160 + i * 6; line(x + 75 + COS(a) * 30 / 127, y + 46 + SIN(a) * 30 / 127, x + 75 + COS(a) * 34 / 127, y + 46 + SIN(a) * 34 / 127, c); } line(x + 75, y + 46, x + 93, y + 20, c); circle(x + 75, y + 74, 16, c); line(x + 75, y + 74, x + 65, y + 63, c); line(x + 50, y + 104, x + 10, y + 112, c); line(x + 100, y + 104, x + 140, y + 112, c); text8(x, y + 116, "Fig. 6  the meter", c); }
     else { circle(x + 75, y + 55, 48, c); circle(x + 75, y + 55, 34, c); for (i = 0; i < 8; i++) { int a = i * 32; box(x + 75 + COS(a) * 58 / 127 - 4, y + 55 + SIN(a) * 58 / 127 - 4, 8, 8, c); } text8(x, y + 116, "Fig. 5  strip places", c); }
 }
 void manual_page(int ch)

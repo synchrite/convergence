@@ -110,7 +110,7 @@ void snd_poll(u32 now);
 void snd_song(int n);   /* SONG_xxx, loops */
 void snd_jingle(int n); /* JING_xxx, plays once over the song */
 void snd_sfx(int n);    /* SFX_xxx */
-enum { SONG_NONE, SONG_TITLE, SONG_BENCH };
+enum { SONG_NONE, SONG_TITLE, SONG_BENCH, SONG_SHOP, SONG_FAULT };
 enum { JING_WIN, JING_FAIL, JING_STAR };
 enum { SFX_TICK, SFX_CLICK, SFX_DEGAUSS, SFX_THUNK, SFX_BUZZ, SFX_OK };
 

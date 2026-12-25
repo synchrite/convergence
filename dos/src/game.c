@@ -2,8 +2,8 @@
 #include "g.h"
 
 static int diff;                 /* 0 apprentice, 1 journeyman, 2 master */
-static u8 stars[NJOB];
-static u8 cb_medal[12];          /* unused: kept so version 2 save files keep their layout */
+#define NSTEP 22                 /* steps of the year: alignment jobs and electronic faults, in order */
+static u8 stars[NSTEP];
 static u8 *bgcache;
 static u32 faultmask;
 static const char *diffname[3] = { "APPRENTICE", "JOURNEYMAN", "MASTER" };
@@ -13,18 +13,19 @@ static void save(void)
 {
     FILE *f = fopen("CONVERGE.SAV", "wb");
     if (!f) return;
-    fputc('C', f); fputc('2', f); fputc(diff, f); fputc(snd_music_on, f); fputc(snd_sfx_on, f);
-    fwrite(stars, 1, NJOB, f); fwrite(cb_medal, 1, 12, f); fclose(f);
+    fputc('C', f); fputc('3', f); fputc(diff, f); fputc(snd_music_on, f); fputc(snd_sfx_on, f);
+    fwrite(stars, 1, NSTEP, f); openshop_save(f); fclose(f);
 }
 static void load(void)
 {
-    FILE *f = fopen("CONVERGE.SAV", "rb");
+    static const u8 old_step[10] = { 0, 1, 2, 4, 6, 7, 9, 10, 12, 21 };     /* where the ten jobs of the older game are now */
+    u8 o[10]; int i, ver; FILE *f = fopen("CONVERGE.SAV", "rb");
     if (!f) return;
-    int ver;
-    if (fgetc(f) == 'C' && ((ver = fgetc(f)) == '1' || ver == '2')) {
-        diff = fgetc(f) % 3; snd_music_on = fgetc(f) & 1; snd_sfx_on = fgetc(f) & 1;
-        fread(stars, 1, NJOB, f);
-        if (ver == '2') fread(cb_medal, 1, 12, f);
+    if (fgetc(f) == 'C' && ((ver = fgetc(f)) >= '1' && ver <= '3')) {
+        diff = (fgetc(f) & 255) % 3; snd_music_on = fgetc(f) & 1; snd_sfx_on = fgetc(f) & 1;
+        if (ver == '3') { if (fread(stars, 1, NSTEP, f) == NSTEP) openshop_load(f); }
+        else if (fread(o, 1, 10, f) == 10) for (i = 0; i < 10; i++) stars[old_step[i]] = o[i];
+        for (i = 0; i < NSTEP; i++) if (stars[i] > 3) stars[i] = 3;
     }
     fclose(f);
 }
@@ -59,10 +60,25 @@ static void star(int cx, int cy, int on)
 static void present(void) { vid_vsync(); vid_present(); }
 
 /* ---------------- title and menus ---------------- */
+static int title_scene;            /* the title picture, with its own palette, is on the screen */
+static int sc_r, sc_b;
+static void end_scene(void) { if (title_scene) { title_scene = 0; scene_leave(); } }
+static void shade(int x, int y, int w, int h)     /* darken a box: ink over three pixels in four */
+{
+    int i, j;
+    for (j = y; j < y + h; j++) for (i = x; i < x + w; i++) if ((i | j) & 1) back[(u32)j * SW + i] = C_INK;
+}
 static void logo(int d)
 {
     restore(100, 30, 440, 118);
     clip(100, 30, 539, 147);
+    if (title_scene) {         /* opaque letters: red to one side, blue to the other, white where they meet */
+        textbig(264, 36, "CHARGE!", C_AMBER, 2);
+        textbig(147, 79, "CONVERGENCE", C_INK, 4);
+        if (d) { textbig(144 - d, 76 - d / 2, "CONVERGENCE", sc_r, 4); textbig(144 + d, 76 + d / 2, "CONVERGENCE", sc_b, 4); }
+        textbig(144, 76, "CONVERGENCE", C_WHITE, 4);
+        unclip(); return;
+    }
     textbig(264, 36, "CHARGE!", C_AMBER, 2);
     textadd(144 - d, 76 - d / 2, "CONVERGENCE", 4, 255, 0, 0);
     textadd(144, 76, "CONVERGENCE", 4, 0, 255, 0);
@@ -72,6 +88,14 @@ static void logo(int d)
 static void menu_bg(void)
 {
     int x, y;
+    unclip(); fill(0, 0, SW, SH, GRAY(0)); vid_present();
+    title_scene = scene_load(SCN_TITLE) == 0;
+    if (title_scene) {
+        sc_r = scene_rgb(255, 40, 40); sc_b = scene_rgb(60, 90, 255);
+        shade(150, 186, 340, 222); box(150, 186, 340, 222, GRAY(9)); box(152, 188, 336, 218, GRAY(5));
+        fill(0, 442, 640, 38, C_INK);
+        cache_bg(); return;
+    }
     workshop();
     fill(100, 30, 440, 130, 0);
     for (y = 30; y < 160; y++) for (x = 100; x < 540; x++) if ((x % 3) == 0) addrgb(x, y, 12, 0, 0); else if ((x % 3) == 1) addrgb(x, y, 0, 12, 0); else addrgb(x, y, 0, 0, 16);
@@ -91,7 +115,8 @@ static int menu(const char *title, const char **items, int n, int sel, const cha
             if (title) textc(320, 174, title, C_AMBER);
             for (i = 0; i < n; i++) {
                 int y = 200 + i * 28;
-                if (i == sel) { fill(170, y - 4, 300, 24, rgbc(20, 40, 110)); bevel(170, y - 4, 300, 24, rgbc(90, 130, 255), rgbc(10, 20, 60));
+                if (i == sel && title_scene) { fill(170, y - 4, 300, 24, C_PANEL); bevel(170, y - 4, 300, 24, C_PANELH, C_PANELL); fill(176, y + 2, 4, 12, C_LEDR); fill(182, y + 2, 4, 12, C_LEDG); fill(188, y + 2, 4, 12, sc_b); }
+                else if (i == sel) { fill(170, y - 4, 300, 24, rgbc(20, 40, 110)); bevel(170, y - 4, 300, 24, rgbc(90, 130, 255), rgbc(10, 20, 60));
                     fill(176, y + 2, 4, 12, rgbc(255, 0, 0)); fill(182, y + 2, 4, 12, rgbc(0, 255, 0)); fill(188, y + 2, 4, 12, rgbc(0, 0, 255)); }
                 textc(320, y, items[i], i == sel ? C_WHITE : GRAY(15));
             }
@@ -172,6 +197,7 @@ static void setup_job(u32 m)
 
 /* ---------------- the bench ---------------- */
 static int sel, grp, face_dirty, panel_dirty, hints, inspects, strip_sel;
+static int bview, loupe;         /* view: 0 the face, 1 from behind with a mirror, 2 the phosphor under a microscope; loupe on the glass */
 /* Only the controls a job needs are put on the panel, in one list. grp is 0 for that list, G_STRIP for the strips. */
 static int clist[NCTL], ncl, has_strips;
 static void build_list(void)
@@ -185,7 +211,7 @@ static void build_list(void)
     if (m & F_P4) { clist[ncl++] = CT_P4A; clist[ncl++] = CT_P4S; }
     if (m & F_P6) { clist[ncl++] = CT_P6A; clist[ncl++] = CT_P6S; }
     has_strips = (m & (F_STRIP1 | F_STRIP2 | F_STRIP3)) != 0;
-    grp = ncl ? 0 : G_STRIP; sel = ncl ? clist[0] : CT_HS; strip_sel = 0;
+    grp = (ncl || !has_strips) ? 0 : G_STRIP; sel = ncl ? clist[0] : CT_HS; strip_sel = 0;
 }
 static int in_job(int i) { int k; if (i >= CT_ST0) return has_strips; for (k = 0; k < ncl; k++) if (clist[k] == i) return 1; return 0; }
 static u32 t_start, msg_until, inspect_until, degauss_at;
@@ -318,7 +344,15 @@ static void draw_info(void)
     clip(10, 390, 629, 475);
     sprintf(t, "%s  -  %s", ctl[c].name, ctl[c].what); text(16, 392, t, C_AMBER);
     text8(640 - 16 - (int)strlen(patname[pattern]) * 8, 396, patname[pattern], C_SEL);
-    for (i = 0; i < 4; i++) text8(16, 411 + i * 11, ctl[c].help[i], C_WHITE);
+    if (!ncl && !has_strips) {        /* nothing to turn: the whole job is the degauss coil */
+        static const char *dg[4] = { "The shadow mask is a thin steel sheet a little behind the glass. A magnet near", "the screen leaves it magnetised, and it then bends the beams on to the wrong",
+            "phosphor. The coil's field swings to and fro and dies away slowly, which leaves", "the steel with no magnetism of its own. Look at a red field (F3), then press D." };
+        fill(12, 391, 500, 16, C_PANEL); text(16, 392, "DEGAUSS  -  The coil round the tube", C_AMBER);
+        for (i = 0; i < 4; i++) text8(16, 411 + i * 11, dg[i], C_WHITE);
+    } else {
+        for (i = 0; i < 4; i++) text8(16, 411 + i * 11, ctl[c].help[i], C_WHITE);
+        if (bview == 1) { fill(12, 443, 616, 10, C_PANEL); text8(16, 444, cu_part(c), C_SEL); }
+    }
     if (ms_now() < msg_until) {
         char l1[80]; int n = (int)strlen(msg), cut = n;
         if (n > 75) { cut = 75; while (cut > 40 && msg[cut] != ' ') cut--; }
@@ -326,7 +360,7 @@ static void draw_info(void)
         fill(12, 453, 616, 22, rgbc(90, 20, 0)); bevel(12, 453, 616, 22, rgbc(255, 120, 40), C_BLACK);
         text8(16, 455, l1, C_SEL); if (cut < n) text8(16, 465, msg + cut + 1, C_SEL);
     }
-    else text8(16, 464, "\x18\x19 pick  \x1B\x1A turn  F1-F5 pattern  D degauss  H hint  ENTER ship it  ESC quit", GRAY(13));
+    else text8(16, 464, bview == 2 || loupe ? "8 2 4 6 move the glass  Z loupe  X microscope  B behind  ENTER ship  ESC quit" : "\x18\x19 pick  \x1B\x1A turn  F1-F5 pattern  B behind  Z loupe  H hint  ENTER ship  ESC", GRAY(13));
     unclip();
 }
 static void draw_header(void)
@@ -338,7 +372,46 @@ static void draw_header(void)
     sprintf(t, "%s   %d:%02d  PAR %d:%02d", diffname[diff], s / 60, s % 60, par / 60, par % 60);
     text(640 - 8 - (int)strlen(t) * 8, 5, t, s > par ? C_LEDR : C_LEDG);
 }
-static void draw_face(void) { crt_draw(); corners(); }
+/* Three ways to look at the set: 0 the face, 1 from behind with a mirror, 2 the phosphor under a microscope. */
+static int lx = 300, ly = 100, last_view = -1;
+static u8 *facebuf, *mirbuf;
+#define MIW 138
+#define MIH 104
+static int cur_ctl(void) { return grp == G_STRIP ? CT_ST0 + strip_sel : sel; }
+static void mirror_grab(void)      /* the face at a third of its size and reversed, as a mirror in front of the set shows it */
+{
+    static u8 dr[256], dg[256], db[256]; static int made; int x, y, i, j;
+    if (!mirbuf) mirbuf = (u8 *)malloc(MIW * MIH);
+    if (!mirbuf) return;
+    if (!made) { for (i = 0; i < 256; i++) { dr[i] = (u8)((pal[i * 3] * 5 + 31) / 63); dg[i] = (u8)((pal[i * 3 + 1] * 5 + 31) / 63); db[i] = (u8)((pal[i * 3 + 2] * 5 + 31) / 63); } made = 1; }
+    for (y = 0; y < MIH; y++) for (x = 0; x < MIW; x++) {
+        const u8 *p = back + (u32)(FY + y * 3) * SW + FX + x * 3; int r = 0, g = 0, b = 0;
+        for (j = 0; j < 3; j++, p += SW) for (i = 0; i < 3; i++) { int c = p[i]; if (dr[c] > r) r = dr[c]; if (dg[c] > g) g = dg[c]; if (db[c] > b) b = db[c]; }
+        mirbuf[(u32)y * MIW + MIW - 1 - x] = (u8)(r * 36 + g * 6 + b);
+    }
+}
+static void mirror_draw(int x, int y)
+{
+    int j, i;
+    fill(x - 7, y - 7, MIW + 14, MIH + 14, rgbc(60, 40, 24)); for (i = 0; i < 3; i++) bevel(x - 7 + i, y - 7 + i, MIW + 14 - 2 * i, MIH + 14 - 2 * i, rgbc(190, 140, 80), rgbc(70, 45, 25));
+    if (mirbuf) for (j = 0; j < MIH; j++) memcpy(back + (u32)(y + j) * SW + x, mirbuf + (u32)j * MIW, MIW);
+    for (i = 0; i < 22; i++) addline(x + 8 + i, y + 2, x + 2, y + 8 + i, 26, 30, 36);
+    text8(x, y + MIH + 10, "MIRROR (REVERSED)", GRAY(16));
+}
+static void draw_face_part(int full)
+{
+    int y;
+    if (bview != last_view) { restore(8, 30, 456, 354); last_view = bview; full = 1; }
+    if (bview == 2) { cu_phosphor(lx, ly); return; }
+    if (!facebuf) facebuf = (u8 *)malloc((u32)FW * FH);
+    if (full || !facebuf) {
+        crt_draw(); corners();
+        if (facebuf) for (y = 0; y < FH; y++) memcpy(facebuf + (u32)y * FW, back + (u32)(FY + y) * SW + FX, FW);
+    } else for (y = 0; y < FH; y++) memcpy(back + (u32)(FY + y) * SW + FX, facebuf + (u32)y * FW, FW);
+    if (bview == 1) { mirror_grab(); cu_back_draw(cur_ctl(), val[cur_ctl()]); mirror_draw(22, 44); }
+    else if (loupe) { clip(8, 30, 463, 383); cu_loupe_draw(lx, ly); unclip(); }
+}
+static void draw_face(void) { draw_face_part(1); }
 
 static void degauss(void)
 {
@@ -382,8 +455,13 @@ static void adjust(int c, int d)
         if (used > 8) { say("You only have eight strips. Remove one somewhere else first."); snd_sfx(SFX_BUZZ); return; }
     }
     if (v == val[c]) return;
-    val[c] = v; face_dirty = 1; panel_dirty = 1;
-    snd_sfx(c >= CT_ST0 ? SFX_CLICK : SFX_TICK);
+    { int was = ctl_ok(c), i, all = 1;
+      val[c] = v; face_dirty = 1; panel_dirty = 1;
+      if (!was && ctl_ok(c) && diff == 0) {        /* the apprentice hears it click into place */
+          snd_sfx(SFX_OK);
+          for (i = 0; i < NGRP; i++) if (!grp_ok(i)) all = 0;
+          if (all) say("That is it: everything is within tolerance. ENTER ships it.");
+      } else snd_sfx(c >= CT_ST0 ? SFX_CLICK : SFX_TICK); }
 }
 static int confirm(const char *q)
 {
@@ -442,7 +520,7 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
     int k, lastsec = -1; u32 lastmsg = 0;
     setup_job(mask);
     jobtitle = title; par = partime; pattern = startpat;
-    build_list(); hints = inspects = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
+    build_list(); bview = loupe = 0; last_view = -1; hints = inspects = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
     workshop(); bezel(); cache_bg();
     snd_song(SONG_BENCH);
     t_start = ms_now(); face_dirty = panel_dirty = 1;
@@ -450,18 +528,18 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
         u32 now = ms_now(); int s = (int)((now - t_start) / 1000);
         if ((now < msg_until) != (lastmsg != 0)) { lastmsg = now < msg_until; panel_dirty = 1; }
         if (diff == 1 && inspect_until && now > inspect_until) { inspect_until = 0; panel_dirty = 1; }
-        if (face_dirty && !key_more()) { draw_face(); face_dirty = 0; panel_dirty = 1; }
+        if (face_dirty && !key_more()) { draw_face_part(face_dirty != 2); face_dirty = 0; panel_dirty = 1; }
         if (panel_dirty) { draw_panel(); draw_info(); panel_dirty = 0; lastsec = -1; }
         if (s != lastsec) { draw_header(); lastsec = s; present(); }
         k = key_get();
         if (!k) { vid_vsync(); continue; }
-        if (k == K_ESC) { if (confirm("Give up this job?")) return -1; face_dirty = 1; restore(0, 27, 640, 453); bezel(); }
-        else if (k == K_TAB) { if (has_strips && ncl) { grp = grp == G_STRIP ? 0 : G_STRIP; panel_dirty = 1; snd_sfx(SFX_CLICK); } }
+        if (k == K_ESC) { if (confirm("Give up this job?")) return -1; face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel(); }
+        else if (k == K_TAB) { if (has_strips && ncl) { grp = grp == G_STRIP ? 0 : G_STRIP; panel_dirty = 1; if (bview == 1) face_dirty = 1; snd_sfx(SFX_CLICK); } }
         else if (k == K_UP || k == K_DOWN) {
             int d = k == K_UP ? -1 : 1;
             if (grp == G_STRIP) strip_sel = (strip_sel + 8 + d) % 8;
             else if (ncl) { int i = 0; while (i < ncl && clist[i] != sel) i++; sel = clist[(i + ncl + d) % ncl]; }
-            panel_dirty = 1; snd_sfx(SFX_TICK);
+            panel_dirty = 1; if (bview == 1) face_dirty = 1; snd_sfx(SFX_TICK);
         }
         else if (k == K_LEFT || k == K_RIGHT || k == K_PGUP || k == K_PGDN) {
             int d = k == K_LEFT ? -1 : k == K_RIGHT ? 1 : k == K_PGDN ? -4 : 4;
@@ -471,51 +549,153 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
         else if (k == '`' && auto_mode) { memcpy(val, ideal, sizeof val); magnetized = 0; face_dirty = 1; }   /* test hook */
         else if (k == 'd' || k == 'D') degauss();
         else if (k == 'h' || k == 'H') hint();
+        else if (k == 'b' || k == 'B') { bview = bview == 1 ? 0 : 1; face_dirty = 1; snd_sfx(SFX_CLICK); if (bview) say("Behind the set. The mirror shows the picture reversed, as it does on a real bench."); }
+        else if (k == 'z' || k == 'Z') { if (bview) { bview = 0; loupe = 1; } else loupe ^= 1; face_dirty = 1; snd_sfx(SFX_CLICK); if (loupe) say("Loupe on the glass. 8 2 4 6 move it; X puts the place under the microscope."); }
+        else if (k == 'x' || k == 'X') { bview = bview == 2 ? 0 : 2; face_dirty = 1; snd_sfx(SFX_CLICK); }
+        else if ((bview == 2 || loupe) && (k == '8' || k == '2' || k == '4' || k == '6')) {
+            if (k == '8') ly -= 16; if (k == '2') ly += 16; if (k == '4') lx -= 16; if (k == '6') lx += 16;
+            if (lx < 20) lx = 20; if (lx > FW - 20) lx = FW - 20; if (ly < 20) ly = 20; if (ly > FH - 20) ly = FH - 20;
+            if (!face_dirty) face_dirty = 2;
+        }
         else if ((k == 'i' || k == 'I') && diff == 1) { inspects++; inspect_until = now + 4000; panel_dirty = 1; snd_sfx(SFX_OK); }
         else if (k == 'm' || k == 'M') { snd_music_on ^= 1; snd_song(SONG_NONE); snd_song(SONG_BENCH); say(snd_music_on ? "Music on." : "Music off."); }
         else if (k == K_F12) { vid_shot("BENCH.BMP"); say("Saved BENCH.BMP."); }
         else if (k == K_ENTER) {
             if (confirm("Ship it to the customer?")) return report(s);
-            face_dirty = 1; restore(0, 27, 640, 453); bezel();
+            face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel();
         }
     }
 }
-/* chapters: which jobs belong to which skill. The last job is the exam that closes the year. */
-static const u8 chap_of[NJOB] = { 0, 0, 0, 1, 2, 2, 3, 3, 4, 5 };
-static const u8 week_of[NJOB] = { 1, 2, 4, 6, 9, 11, 14, 17, 21, 26 };
-static const char *chap_name[6] = { "1 GEOMETRY", "2 PICTURE", "3 PURITY", "4 STATIC CONV.", "5 DYNAMIC CONV.", "FINAL EXAM" };
-static int ticket(int j) { return shop_scene(week_of[j], jobs[j].name, jobs[j].ticket[0], jobs[j].ticket[1], jobs[j].ticket[2], jobs[j].par, diffname[diff]); }
+int run_bench_job(const char *title, u32 faults, int par_seconds, int pattern_) { return bench(title, faults, par_seconds, pattern_); }
+
+/* ---------------- the year: tickets on a pegboard ---------------- */
+typedef struct { u8 kind, idx, week, chap; } Step;        /* kind 0: alignment job idx; 1: electronic fault idx */
+static const Step steps[NSTEP] = {
+    { 0, 0, 1, 0 }, { 0, 1, 3, 0 }, { 0, 2, 5, 0 }, { 0, 3, 7, 0 },
+    { 0, 4, 9, 1 }, { 0, 5, 11, 1 },
+    { 0, 6, 13, 2 }, { 0, 7, 16, 2 }, { 0, 8, 18, 2 },
+    { 0, 9, 20, 3 }, { 0, 10, 23, 3 }, { 0, 11, 25, 3 },
+    { 0, 12, 28, 4 }, { 0, 13, 30, 4 },
+    { 1, 0, 33, 5 }, { 1, 1, 35, 5 }, { 1, 2, 38, 5 }, { 1, 3, 40, 5 }, { 1, 4, 43, 5 }, { 1, 5, 45, 5 },
+    { 0, 14, 48, 6 }, { 0, 15, 51, 6 } };
+static const char *chap_name[7] = { "1 GEOMETRY", "2 PICTURE", "3 PURITY", "4 STATIC CONV.", "5 DYNAMIC CONV.", "6 FAULTS", "THE EXAM" };
+static int step_open(int i) { return i == 0 || stars[i - 1] || stars[i] || auto_mode; }
+static const char *step_name(int i) { return steps[i].kind ? fault_name(steps[i].idx) : jobs[steps[i].idx].name; }
+static const char *step_line(int i, int n) { return steps[i].kind ? fault_line(steps[i].idx, n) : jobs[steps[i].idx].ticket[n]; }
+static void star_r(int cx, int cy, int r, int on)
+{
+    int i, c = on ? C_LEDR : C_BEIGE0 + 3;
+    for (i = 0; i < 5; i++) { int a = i * 256 / 5 - 64, b = a + 102; line(cx + COS(a) * r / 127, cy + SIN(a) * r / 127, cx + COS(b) * r / 127, cy + SIN(b) * r / 127, c); }
+    if (on) disc(cx, cy, r / 3, c);
+}
+/* a small screen on each ticket shows the complaint; once the set is mended it shows the colour bars */
+static void mini_tv(int x, int y, int i)
+{
+    static const u8 bc[7][3] = { {255,255,255},{255,255,0},{0,255,255},{0,255,0},{255,0,255},{255,0,0},{0,0,255} };
+    int j, w = C_WHITE; u32 f = steps[i].kind ? 0 : jobs[steps[i].idx].faults;
+    fill(x, y, 32, 24, C_BEIGE0 + 0); bevel(x, y, 32, 24, C_BEIGE0 + 5, C_BEIGE0 + 1); fill(x + 2, y + 2, 28, 20, C_BLACK);
+    if (stars[i]) { for (j = 0; j < 7; j++) fill(x + 2 + j * 4, y + 2, 4, 20, rgbc(bc[j][0], bc[j][1], bc[j][2])); return; }
+    clip(x + 2, y + 2, x + 29, y + 21);
+    if (steps[i].kind) switch (steps[i].idx) {
+        case 0: break;
+        case 1: hline(x + 2, x + 29, y + 11, w); hline(x + 2, x + 29, y + 12, GRAY(14)); break;
+        case 2: for (j = 0; j < 20; j++) { int o = SIN(j * 22) * 2 / 127; hline(x + 7 + o, x + 24 + o, y + 2 + j, GRAY(j > 7 && j < 13 ? 5 : 15)); } break;
+        case 3: fill(x + 2, y + 2, 28, 20, rgbc(0, 200, 200)); break;
+        case 4: line(x + 14, y + 6, x + 18, y + 11, C_AMBER); line(x + 18, y + 11, x + 13, y + 13, C_AMBER); line(x + 13, y + 13, x + 17, y + 19, C_AMBER); break;
+        default: text8(x + 12, y + 8, "?", GRAY(9)); break; }
+    else if (f & (F_MAGNET | F_PUR)) { fill(x + 2, y + 2, 28, 20, rgbc(255, 0, 0)); if (f & F_PUR) dfill(x + 2, y + 2, 12, 20, 255, 120, 0, 200, 90, 60); if (f & F_MAGNET) disc(x + 23, y + 8, 6, rgbc(170, 0, 200)); }
+    else if (f & F_P6) { hline(x + 2, x + 29, y + 9, rgbc(255, 0, 255)); hline(x + 2, x + 29, y + 12, rgbc(0, 255, 0)); vline(x + 13, y + 2, y + 21, rgbc(255, 0, 255)); vline(x + 16, y + 2, y + 21, rgbc(0, 255, 0)); }
+    else if (f & F_P4) { hline(x + 2, x + 29, y + 9, rgbc(255, 0, 0)); hline(x + 2, x + 29, y + 11, rgbc(0, 255, 0)); hline(x + 2, x + 29, y + 13, rgbc(0, 0, 255)); vline(x + 13, y + 2, y + 21, rgbc(255, 0, 0)); vline(x + 15, y + 2, y + 21, rgbc(0, 255, 0)); vline(x + 17, y + 2, y + 21, rgbc(0, 0, 255)); }
+    else if (f & F_STRIP1) { box(x + 5, y + 5, 22, 14, w); line(x + 20, y + 4, x + 28, y + 4, rgbc(255, 0, 0)); line(x + 20, y + 6, x + 28, y + 6, rgbc(0, 0, 255)); }
+    else if (f & F_TILT) { line(x + 4, y + 7, x + 27, y + 3, w); line(x + 4, y + 20, x + 27, y + 16, w); line(x + 4, y + 7, x + 4, y + 20, w); line(x + 27, y + 3, x + 27, y + 16, w); }
+    else if (f & F_PIN) { line(x + 8, y + 4, x + 11, y + 12, w); line(x + 11, y + 12, x + 8, y + 20, w); line(x + 24, y + 4, x + 21, y + 12, w); line(x + 21, y + 12, x + 24, y + 20, w); hline(x + 8, x + 24, y + 4, w); hline(x + 8, x + 24, y + 20, w); }
+    else if (f & (F_FOCUS | F_BRIGHT)) { fill(x + 2, y + 2, 28, 20, GRAY(7)); if (f & F_FOCUS) { disc(x + 16, y + 12, 6, GRAY(11)); disc(x + 16, y + 12, 3, GRAY(15)); } }
+    else if (f & F_VC) { box(x + 8, y + 7, 16, 20, w); }
+    else if (f & F_HC) { box(x + 13, y + 4, 22, 16, w); }
+    unclip();
+}
+static void ticket_card(int i, int x, int y, int seld)
+{
+    int open = step_open(i), s; char t[20];
+    line(x + 36, y - 7, x + 28, y, GRAY(15)); line(x + 36, y - 7, x + 44, y, GRAY(15)); disc(x + 36, y - 8, 2, GRAY(21));
+    fill(x + (seld ? 5 : 2), y + (seld ? 6 : 3), 72, 38, rgbc(20, 12, 8));
+    if (seld) { x -= 2; y -= 3; }
+    fill(x, y, 72, 38, open ? C_BEIGE0 + 6 : C_BEIGE0 + 2); bevel(x, y, 72, 38, open ? C_WHITE : C_BEIGE0 + 3, C_BEIGE0 + 1);
+    if (open) {
+        mini_tv(x + 4, y + 7, i);
+        sprintf(t, "%2d", steps[i].week); text8(x + 40, y + 5, "WK", C_BEIGE0 + 1); text8(x + 54, y + 5, t, C_INK);
+        for (s = 0; s < 3; s++) star_r(x + 44 + s * 10, y + 25, 5, s < stars[i]);
+    } else { text8(x + 32, y + 15, "?", C_BEIGE0 + 0); }
+    if (seld) { box(x - 1, y - 1, 74, 40, C_SEL); box(x - 2, y - 2, 76, 42, C_SEL); }
+}
+/* a clean gradient between two exact palette colours, by ordered dither: no odd tints from the colour cube */
+static void mixfill(int x, int y, int w, int h, int c0, int c1)
+{
+    static const u8 bay[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
+    int i, j;
+    for (j = 0; j < h; j++) { int t = j * 17 / h; u8 *p = back + (u32)(y + j) * SW + x; for (i = 0; i < w; i++) p[i] = (u8)(bay[((j & 3) << 2) | (i & 3)] < t ? c1 : c0); }
+}
+static void board_draw(int cur)
+{
+    static int made; int i, r = -1, c = 0, x, y, tot = 0; char t[90];
+    if (!made || cur < 0) {
+        mixfill(0, 0, SW, SH, rgbc(153, 102, 51), rgbc(102, 51, 0));
+        for (y = 8; y < SH; y += 16) for (x = 8; x < SW; x += 16) { fill(x, y, 3, 3, rgbc(40, 25, 15)); hline(x, x + 2, y + 3, rgbc(160, 120, 80)); }
+        for (i = 0; i < 7; i++) { y = 66 + i * 49; fill(11, y + 9, 126, 17, rgbc(40, 20, 12)); fill(9, y + 7, 126, 17, i == 6 ? rgbc(30, 60, 150) : i == 5 ? rgbc(30, 110, 60) : rgbc(170, 25, 35)); hline(9, 134, y + 7, rgbc(255, 160, 160)); text8(14, y + 12, chap_name[i], C_WHITE); }
+        cache_bg(); made = 0;
+    }
+    if (cur < 0) return;
+    restore(0, 0, SW, SH);
+    for (i = 0; i < NSTEP; i++) tot += stars[i];
+    textbig(17, 11, "THE YEAR 1982", rgbc(40, 20, 10), 2); textbig(15, 9, "THE YEAR 1982", C_AMBER, 2);
+    sprintf(t, "STARS %d OF %d", tot, NSTEP * 3); text(SW - 12 - (int)strlen(t) * 8, 8, t, C_WHITE);
+    sprintf(t, "LEVEL: %s", diffname[diff]); text8(SW - 12 - (int)strlen(t) * 8, 27, t, C_BEIGE0 + 5);
+    for (i = 0; i < NSTEP; i++) {
+        if (steps[i].chap != r) { r = steps[i].chap; c = 0; }
+        if (i != cur) ticket_card(i, 150 + c * 80, 62 + r * 49, 0);
+        else { x = 150 + c * 80; y = 62 + r * 49; }
+        c++;
+    }
+    r = steps[cur].chap; for (c = 0, i = cur; i > 0 && steps[i - 1].chap == r; i--) c++;
+    ticket_card(cur, 150 + c * 80, 62 + r * 49, 1);
+    fill(10, 406, 620, 68, C_INK); bevel(10, 406, 620, 68, C_PANELH, C_BLACK);
+    if (step_open(cur)) {
+        sprintf(t, "WEEK %d   %s", steps[cur].week, step_name(cur)); text(20, 411, t, C_AMBER);
+        text8(20, 430, step_line(cur, 0), C_WHITE); text8(20, 442, step_line(cur, 1), GRAY(16));
+    } else { text(20, 411, "Not in yet", C_AMBER); text8(20, 430, "Finish the ticket before it and this one comes in.", C_WHITE); }
+    text8(20, 460, "Arrow keys choose a ticket    ENTER  open it    ESC  back", C_SEL);
+}
 static void career(void)
 {
-    int sel_j = 0, k, i, st; char t[80];
-    for (i = 0; i < NJOB; i++) if (stars[i]) sel_j = i + 1 < NJOB ? i + 1 : i;
+    int cur = 0, k, i, st, r, c, tot; char t[80];
+    for (i = 0; i < NSTEP; i++) if (stars[i]) cur = i + 1 < NSTEP ? i + 1 : i;
+    snd_song(SONG_SHOP); board_draw(-1);
     for (;;) {
-        snd_song(SONG_TITLE);
-        workshop(); panel(60, 30, 520, 420);
-        textbig(180, 42, "THE YEAR 1982", C_AMBER, 2);
-        for (i = 0; i < NJOB; i++) {
-            int y = 92 + i * 30, open = i == 0 || stars[i - 1];
-            if (i == sel_j) { fill(76, y - 4, 488, 26, rgbc(20, 40, 110)); bevel(76, y - 4, 488, 26, rgbc(90, 130, 255), rgbc(10, 20, 60)); }
-            sprintf(t, "%2d  %s", i + 1, open ? jobs[i].name : "(locked)"); text(88, y, t, open ? C_WHITE : GRAY(9));
-            if (i == 0 || chap_of[i] != chap_of[i - 1]) text8(330, y + 4, chap_name[chap_of[i]], i == sel_j ? C_AMBER : GRAY(12));
-            for (st = 0; st < 3; st++) star(470 + st * 28, y + 8, st < stars[i]);
-        }
-        text8(76, 420, "\x18\x19 choose   ENTER open ticket   ESC back", C_SEL);
-        sprintf(t, "Level: %s (change it in Setup)", diffname[diff]); text8(76, 434, t, GRAY(13));
-        present();
+        board_draw(cur); present();
         k = key_wait();
         if (k == K_ESC) return;
-        if (k == K_UP) { sel_j = (sel_j + NJOB - 1) % NJOB; snd_sfx(SFX_TICK); }
-        if (k == K_DOWN) { sel_j = (sel_j + 1) % NJOB; snd_sfx(SFX_TICK); }
-        if (k == K_F12) vid_shot("QUEUE.BMP");
+        if (k == K_LEFT && cur > 0) { cur--; snd_sfx(SFX_TICK); }
+        if (k == K_RIGHT && cur + 1 < NSTEP) { cur++; snd_sfx(SFX_TICK); }
+        if (k == K_UP || k == K_DOWN) {          /* same place in the row above or below, or its last ticket */
+            r = steps[cur].chap; for (c = 0, i = cur; i > 0 && steps[i - 1].chap == r; i--) c++;
+            r += k == K_UP ? -1 : 1;
+            if (r >= 0 && r < 7) { for (i = 0; steps[i].chap != r; i++) ; while (c > 0 && i + 1 < NSTEP && steps[i + 1].chap == r) { i++; c--; } cur = i; snd_sfx(SFX_TICK); }
+        }
+        if (k == K_F12) vid_shot("BOARD.BMP");
         if (k == K_ENTER) {
-            if (sel_j && !stars[sel_j - 1] && !auto_mode) { snd_sfx(SFX_BUZZ); continue; }
-            if (!ticket(sel_j)) continue;
-            if (chap_of[sel_j] < 5 && (sel_j == 0 || chap_of[sel_j] != chap_of[sel_j - 1]) && !stars[sel_j]) manual_page(chap_of[sel_j]);
-            sprintf(t, "%d. %s", sel_j + 1, jobs[sel_j].name);
-            st = bench(t, jobs[sel_j].faults, jobs[sel_j].par, jobs[sel_j].pat);
-            if (st > stars[sel_j]) { stars[sel_j] = (u8)st; save(); }
-            if (st > 0 && sel_j + 1 < NJOB) sel_j++;
+            if (!step_open(cur)) { snd_sfx(SFX_BUZZ); continue; }
+            snd_sfx(SFX_CLICK);
+            if (story_before(cur, steps[cur].week, step_name(cur))) {
+                if (steps[cur].chap < 6 && (cur == 0 || steps[cur].chap != steps[cur - 1].chap) && !stars[cur]) manual_page(steps[cur].chap);
+                if (steps[cur].kind) { snd_song(SONG_FAULT); st = fault_job(steps[cur].idx, diff); }
+                else { sprintf(t, "%d. %s", cur + 1, step_name(cur)); st = bench(t, jobs[steps[cur].idx].faults, jobs[steps[cur].idx].par, jobs[steps[cur].idx].pat); }
+                snd_song(SONG_SHOP); pal_apply(64, 7);
+                if (st >= 0) story_after(cur, st);
+                if (st > stars[cur]) { stars[cur] = (u8)st; save(); }
+                if (st > 0 && cur == NSTEP - 1) { for (tot = 0, i = 0; i < NSTEP; i++) tot += stars[i]; year_end(tot, NSTEP * 3); }
+                if (st > 0 && cur + 1 < NSTEP) cur++;
+            }
+            unclip(); board_draw(-1); vid_invalidate();
         }
     }
 }
@@ -543,25 +723,29 @@ static void setup(void)
 }
 void game_main(void)
 {
-    static const char *items[6] = { "CAREER: THE REPAIR QUEUE", "FREE BENCH", "TEST PATTERNS FOR YOUR MONITOR", "HANDBOOK", "SETUP", "EXIT TO DOS" };
+    static const char *items[7] = { "THE YEAR 1982", "THE OPEN SHOP", "FREE BENCH", "TEST PATTERNS FOR YOUR MONITOR", "HANDBOOK", "SETUP", "EXIT TO DOS" };
     int s = 0, f; char st[120];
     load();
     srand((unsigned)ms_now());
     for (;;) {
         snd_song(SONG_TITLE);
-        pal_apply(0, 7); menu_bg(); logo(0); status_line(st);
+        menu_bg(); pal_apply(0, 7); logo(0); status_line(st);
         text8(320 - (int)strlen(st) * 4, 448, st, GRAY(11));
         cache_bg(); vid_present(); pal_fade(0, 64);
         if (!auto_mode) for (f = 24; f >= 0; f--) { logo(f * 2); present(); if (key_get()) { logo(0); break; } }
         logo(0); cache_bg();
-        s = menu(0, items, 6, s, "A learning tool and game about CRT alignment.  F12 saves a screenshot.");
-        if (s < 0 || s == 5) break;
+        s = menu(0, items, 7, s, "A learning tool and game about CRT repair.  F12 saves a screenshot.");
+        if (s < 0 || s == 6) break;
+        if (s == 5) { setup(); continue; }
+        if (s == 1 && !stars[NSTEP - 1] && !auto_mode && !confirm("Year not finished. Open anyway?")) continue;
+        end_scene();
         if (s == 0) career();
-        else if (s == 1) freebench();
-        else if (s == 2) testpatterns();
-        else if (s == 3) handbook_view();
-        else if (s == 4) { menu_bg(); logo(0); setup(); }
+        else if (s == 1) { snd_song(SONG_SHOP); open_shop(diff); save(); }
+        else if (s == 2) freebench();
+        else if (s == 3) testpatterns();
+        else if (s == 4) handbook_view();
     }
+    end_scene();
     pal_fade(64, 0);
 }
 
