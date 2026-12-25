@@ -514,6 +514,53 @@ static int report(int secs)
     for (;;) { int k = key_wait(); if (k == K_ENTER || k == K_ESC || k == ' ') break; if (k == K_F12) vid_shot("REPORT.BMP"); }
     return st;
 }
+/* The mended set on the air: the shop's own test card, on the customer's screen, before the job sheet. */
+static void test_card(int cx, int cy, int r)
+{
+    static const u8 bc[6][3] = { {255,255,0},{0,255,255},{0,255,0},{255,0,255},{255,0,0},{0,0,255} };
+    static const u8 gap[6] = { 12, 8, 6, 4, 3, 2 };
+    int x, y, w = 0, i;
+    fill(FX, FY, FW, FH, GRAY(8));
+    for (x = FX + 13; x < FX + FW; x += 26) vline(x, FY, FY + FH - 1, GRAY(19));
+    for (y = FY + 13; y < FY + FH; y += 26) hline(FX, FX + FW - 1, y, GRAY(19));
+    for (i = 0; i < 16; i++) { fill(FX + i * 26, FY, 13, 8, i & 1 ? C_WHITE : C_BLACK); fill(FX + i * 26, FY + FH - 8, 13, 8, i & 1 ? C_BLACK : C_WHITE); }
+    for (i = 0; i < 12; i++) { fill(FX, FY + i * 26, 8, 13, i & 1 ? rgbc(255, 0, 0) : C_WHITE); fill(FX + FW - 8, FY + i * 26, 8, 13, i & 1 ? C_WHITE : rgbc(0, 0, 255)); }
+    for (y = -r; y <= r; y++) {
+        int band = (y + r) * 9 / (2 * r + 1);
+        while (w > 0 && w * w + y * y > r * r) w--;
+        while ((w + 1) * (w + 1) + y * y <= r * r) w++;
+        if (band <= 1) hline(cx - w, cx + w, cy + y, band ? C_BLACK : C_WHITE);
+        else if (band <= 4) for (i = 0; i < 6; i++) {
+            int a = cx - r + i * (2 * r + 1) / 6, b = cx - r + (i + 1) * (2 * r + 1) / 6 - 1;
+            if (a < cx - w) a = cx - w; if (b > cx + w) b = cx + w;
+            if (a <= b) hline(a, b, cy + y, rgbc(bc[i][0], bc[i][1], bc[i][2]));
+        }
+        else if (band == 5) hline(cx - w, cx + w, cy + y, C_BLACK);
+        else if (band == 6) for (x = cx - w; x <= cx + w; x++) { i = (x - cx + r) * 6 / (2 * r + 1); back[(u32)(cy + y) * SW + x] = (u8)((x - cx + r) % gap[i] < gap[i] / 2 ? C_WHITE : C_BLACK); }
+        else if (band == 7) for (i = 0; i < 6; i++) {
+            int a = cx - r + i * (2 * r + 1) / 6, b = cx - r + (i + 1) * (2 * r + 1) / 6 - 1;
+            if (a < cx - w) a = cx - w; if (b > cx + w) b = cx + w;
+            if (a <= b) hline(a, b, cy + y, GRAY(i * 23 / 5));
+        }
+        else hline(cx - w, cx + w, cy + y, C_BLACK);
+    }
+    circle(cx, cy, r, C_WHITE); circle(cx, cy, r + 1, C_WHITE);
+    vline(cx, cy - 14, cy + 14, C_WHITE); hline(cx - 14, cx + 14, cy, C_WHITE);
+    text(cx - 32, cy - r + 34, "ED'S SHOP", C_AMBER);
+    text(cx - 36, cy + r * 11 / 90 + 3, "CHANNEL 8", C_WHITE);
+    text8(cx - 28, cy + r - 22, "ON AIR", C_LEDR);
+}
+static void on_air(void)
+{
+    u32 t0; int k = 0;
+    bview = loupe = 0; restore(8, 30, 456, 354);
+    test_card(FX + FW / 2, FY + FH / 2, 134); corners();
+    fill(8, 388, 624, 90, C_INK); bevel(8, 388, 624, 90, C_PANELH, C_BLACK);
+    textc(320, 402, "ON THE AIR", C_LEDG); textc(320, 426, "Round circle, white lines, black blacks. A good evening's viewing.", C_WHITE);
+    textc(320, 452, "ENTER", C_SEL);
+    present(); snd_jingle(JING_STAR);
+    for (t0 = ms_now(); ms_now() - t0 < 6000; ) { k = key_get(); if (k == K_F12) vid_shot("ONAIR.BMP"); else if (k) break; vid_vsync(); }
+}
 /* Run one job. Returns stars, or -1 if abandoned. */
 static int bench(const char *title, u32 mask, int partime, int startpat)
 {
@@ -561,7 +608,7 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
         else if (k == 'm' || k == 'M') { snd_music_on ^= 1; snd_song(SONG_NONE); snd_song(SONG_BENCH); say(snd_music_on ? "Music on." : "Music off."); }
         else if (k == K_F12) { vid_shot("BENCH.BMP"); say("Saved BENCH.BMP."); }
         else if (k == K_ENTER) {
-            if (confirm("Ship it to the customer?")) return report(s);
+            if (confirm("Ship it to the customer?")) { int g, ok = 1; for (g = 0; g < NGRP; g++) if (!grp_ok(g)) ok = 0; if (ok) on_air(); return report(s); }
             face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel();
         }
     }
@@ -760,4 +807,9 @@ void game_bench(u32 *t)
     t0 = ms_now(); for (i = 0; i < 4; i++) { vid_invalidate(); vid_present(); } t[6] = (ms_now() - t0) / 4;
     t0 = ms_now(); for (i = 0; i < 4; i++) vid_present(); t[7] = (ms_now() - t0) / 4;
     val[CT_FOCUS] = ideal[CT_FOCUS]; pattern = PAT_HATCH; t0 = ms_now(); for (i = 0; i < 4; i++) draw_face(); t[8] = (ms_now() - t0) / 4;
+    cu_back_draw(CT_FOCUS, 0);       /* the first one also paints the picture it keeps */
+    t0 = ms_now(); for (i = 0; i < 4; i++) cu_back_draw(CT_P4A, i); t[9] = (ms_now() - t0) / 4;
+    t0 = ms_now(); for (i = 0; i < 4; i++) cu_phosphor(200 + i, 100); t[10] = (ms_now() - t0) / 4;
+    t0 = ms_now(); for (i = 0; i < 4; i++) cu_loupe_draw(200 + i, 100); t[11] = (ms_now() - t0) / 4;
+    board_draw(-1); t0 = ms_now(); for (i = 0; i < 4; i++) board_draw(i); t[12] = (ms_now() - t0) / 4;
 }

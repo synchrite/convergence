@@ -20,23 +20,33 @@ game is a DOS program for a 486 (640x480, 256 colours, VESA).
 3. **Open shop** after the last chapter: sets arrive at random, you choose
    which to take and buy tools and parts with what you earn.
 
-| Chapter | Skill | Science and technique it must get right |
+| Chapter | Steps | Skill | Science and technique it must get right |
+|---|---|---|---|
+| 1 Geometry | 4 | Centre, tilt, pincushion, width, height | Centre before size; yoke rotation |
+| 2 Picture | 2 | Focus, black level | Focus at normal brightness; PLUGE |
+| 3 Purity | 3 | Degauss, purity rings | Degauss first; judge on a red field; only sideways landing matters with stripes |
+| 4 Static convergence | 3 | 4-pole, 6-pole | Centre only; green fixed; red and blue together, then magenta on green |
+| 5 Dynamic convergence | 2 | Strips | Edges after centre; one strip at the nearest place |
+| 6 Faults | 6 | Meter and oscilloscope | Look, power, halve it; loads; safety and discharge |
+| The exam | 2 | Everything | The order of work |
+
+## Where each part is
+
+| Part | Source | What it does |
 |---|---|---|
-| 1 Geometry | Centre, size, tilt, pincushion | Centre before size; yoke rotation |
-| 2 Picture | Focus, black level | Focus at normal brightness; PLUGE |
-| 3 Purity | Degauss, purity rings | Degauss first; judge on a red field; yoke slide for edges |
-| 4 Static convergence | 4-pole, 6-pole | Centre only; green fixed; red-blue then magenta-green |
-| 5 Dynamic convergence | Yoke tilt, strips | Edges after centre; one strip at the nearest place |
-| 6 Fault finding (planned) | Meter and scope | Dry joints, failing capacitors, flyback; safety and discharge first |
+| The year | `dos/src/game.c` | 22 tickets on a pegboard; each small screen shows the complaint, then colour bars once it is mended |
+| People | `dos/src/people.c` | Customers, Ed, and what they say before and after each step; the end of the year |
+| Service manual | `dos/src/shop.c` | Ed's page at the start of each chapter |
+| Service bench | `dos/src/game.c`, `crt.c` | The alignment jobs. B goes behind the set, Z puts a loupe on the glass, X is the microscope |
+| Workbench close-up | `dos/src/closeup.c` | The set from behind with the right tool on the right part; the phosphor stripes and where the beams land |
+| Fault finding | `dos/src/faults.c` | Six sick sets, a meter, a scope, a service sheet |
+| Open shop | `dos/src/openshop.c` | Days, customers, tools, takings, after the year |
+| Pictures | `dos/src/scenes.c`, `tools/render_scenes.py` | Ray-traced backgrounds with their own palettes |
+| Music | `dos/src/snd.c`, `tools/gen_song.py` | A song for the title, the bench, the shop and the faults |
 
-## Built so far
+## Checking it without DOS
 
-- Chapters and weeks on the repair queue; a chapter exam closes each chapter.
-- The night-shop scene before each job.
-- The mentor's manual page the first time a chapter's skill appears.
-
-## Still to build
-
-Workbench close-up and phosphor zoom; open shop with money, tools and parts;
-chapter 6 (meter and scope fault finding). Each must keep the redraw under
-about 100 ms on the emulated 486 (`CONVERGE /BENCH`).
+`tools/host/run.sh OUTDIR "KEYS" -- FILES` compiles the game's own C with gcc
+behind a thin layer with no hardware, runs a key script with the address
+sanitiser on, and saves screens as PNG. It checks screens and logic, not speed
+or sound. Speed is checked with `CONVERGE /BENCH` in a DOS emulator.
