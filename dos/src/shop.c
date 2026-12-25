@@ -91,7 +91,7 @@ static const Page pages[6] = {
      "4. Use as few strips as you can. Each one disturbs its neighbours.", "Wedge the yoke and seal the rings with paint when it is right." }, "STRIP" },
  { "CHAPTER 6   FINDING A FAULT",
    { "1. LOOK first: burnt parts, bulging capacitors, cracked rings of solder.", "2. POWER: the fuse, the raw DC, then the regulated B+. In that order.",
-     "3. HALVE it. Measure in the middle: is it good before or after this point?", "4. No B+? Something may be dragging it down. Power OFF, measure the load.",
+     "3. HALVE it. Measure in the middle: is the fault before this point?", "4. No B+? Something may be dragging it down. Power OFF, measure the load.",
      "5. DISCHARGE the tube before you go near the anode. It bites for days.", "A blown fuse is the victim. Find what blew it before you fit another." }, "METER" } };
 static void fig(const char *k, int x, int y)
 {

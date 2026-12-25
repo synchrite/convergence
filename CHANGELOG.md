@@ -589,3 +589,14 @@ fix problems later.
   by script). `CONVERGE.EXE` and the page still hold the build of 2026-11-26,
   because Open Watcom has to be installed again. Speed on a 486 has not been
   measured for the new screens.
+
+## 2026-12-25: the 1982 campaign, built
+
+- `CONVERGE.EXE` rebuilt with Open Watcom v2 (555 KB) and running on the page.
+- Speed, measured with `CONVERGE /BENCH` in js-dos at 26800 cycles, before and
+  after keeping the parts that do not change: job board 214 to 12 ms, behind the
+  set 209 to 96, microscope 508 to 186 (worst case: the beams have moved). A
+  real 486 will differ; it has not been timed on one.
+- Checked in js-dos: title, the year, a customer's scene, the manual page, the
+  bench and its views, the open shop, its catalogue and one of its jobs. The
+  fault-finding screens were checked only in the host test layer.

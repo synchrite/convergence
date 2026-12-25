@@ -316,7 +316,7 @@ static void rings(int control)
     dim = 0;
     rev_begin(); solid(326, 270, 14, 20, 14, 20, M_NECK, 0);
 }
-static void neckboard(void)
+static void neckboard_paint(void)
 {
     static const u8 wc[4][3] = { {220,40,30}, {40,170,60}, {60,100,230}, {200,200,200} };
     int cx = axx(326), cy = axy(326), x, y, i;
@@ -332,6 +332,26 @@ static void neckboard(void)
 
 /* ---------------- hand and tools ---------------- */
 #define SKIN 226, 160, 118
+/* The socket board never changes but sits over the rings, so it is painted once on a colour it does not use and kept. */
+#define NBX 270
+#define NBY 80
+#define NBW (AX1 - NBX + 1)
+#define NBH (AY1 - NBY + 1)
+static void neckboard(void)
+{
+    static u8 *nb, *under; int x, y;
+    if (!nb) {
+        nb = (u8 *)malloc((u32)NBW * NBH); under = (u8 *)malloc((u32)NBW * NBH);
+        if (nb && under) {
+            for (y = 0; y < NBH; y++) memcpy(under + (u32)y * NBW, back + (u32)(NBY + y) * SW + NBX, NBW);
+            fill(NBX, NBY, NBW, NBH, C_SEL); neckboard_paint();
+            for (y = 0; y < NBH; y++) { memcpy(nb + (u32)y * NBW, back + (u32)(NBY + y) * SW + NBX, NBW); memcpy(back + (u32)(NBY + y) * SW + NBX, under + (u32)y * NBW, NBW); }
+        } else { free(nb); nb = 0; }
+        free(under);
+    }
+    if (!nb) { neckboard_paint(); return; }
+    for (y = 0; y < NBH; y++) { const u8 *s = nb + (u32)y * NBW; u8 *d = back + (u32)(NBY + y) * SW + NBX; for (x = 0; x < NBW; x++) if (s[x] != C_SEL) d[x] = s[x]; }
+}
 static void arm(int x, int y, int x1, int y1)
 {
     caps(x, y, x1, y1, 15, SKIN);
@@ -379,7 +399,15 @@ void cu_back_draw(int control, int turn)
         put_area(base); paint_yoke(); get_area(mid);
         mid_ok = 1; mid_tilt = val[CT_TILT]; for (i = 0; i < 8; i++) mid_st[i] = val[CT_ST0 + i];
     } else put_area(mid);
-    rings(control); neckboard();
+    {   /* the rings are the slowest part: keep them while neither they nor the choice of ring has changed */
+        static u8 *kept; static int key[7], ok; int k[7], same = ok && !st;
+        for (i = 0; i < 6; i++) k[i] = val[CT_PURA + i];
+        k[6] = (control >= CT_PURA && control <= CT_P6S ? (control - CT_PURA) / 2 + 1 : 0) * 64 + val[CT_TILT] + 32;
+        for (i = 0; i < 7; i++) if (k[i] != key[i]) same = 0;
+        if (!kept) kept = (u8 *)malloc((u32)AW * AH);
+        if (same && kept) put_area(kept);
+        else { rings(control); neckboard(); if (kept) { get_area(kept); ok = 1; for (i = 0; i < 7; i++) key[i] = k[i]; } }
+    }
     knob(KNX, KNY, val[CT_FOCUS]);
     if (control == CT_HS) { coil(turn); halo(COILX, COILY - 16, 22, 28); grip(COILX, COILY - 34, 96, turn, 240, 236, 220, 1); }
     else if (control == CT_FOCUS) { knob(KNX, KNY, turn); halo(KNX, KNY, 18, 18); fingers(KNX + 10, KNY - 6, KNX + 9, KNY + 8); }
@@ -467,7 +495,7 @@ static void phosphor_disc(int cx, int cy, int R, int sp, int q)
 {
     static short lit[460][3], unl[460], vt[400]; static u8 own[460], col_[460], sl[2][512];
     static const u8 pc[3][3] = { {255, 44, 20}, {36, 255, 62}, {44, 84, 255} };
-    int x, y, g, n = 2 * R + 1, sx = land_x * sp / 64, sy = land_y * sp / 64, tri = sp * 3, one = pattern == PAT_RED, sh;
+    int st = R > 100 ? 2 : 1, i, x, y, g, n = 2 * R + 1, sx = land_x * sp / 64, sy = land_y * sp / 64, tri = sp * 3, one = pattern == PAT_RED, sh;
     if (n > 460) n = 460;
     if (!grain[1]) { seed_ = 4711; for (x = 0; x < 4096; x++) grain[x] = (u8)(206 + rnd(50)); }
     for (x = 0; x < n; x++) {
@@ -494,7 +522,7 @@ static void phosphor_disc(int cx, int cy, int R, int sp, int q)
     }
     for (y = 0; y < n; y += 2) {                          /* two rows share a colour: the dither still differs */
         int dy = y - R; const u8 *G = grain + (((cy + y) >> 1) & 63) * 64;
-        for (x = 0; x < n; x++) {
+        for (x = 0; x < n; x += st) {                   /* the big view in blocks of two: the dither hides it */
             int dx = x - R, d = dx * dx + dy * dy, v, w, r, gg, b, c, m;
             if (d > R * R) continue;
             v = (vt[d >> sh] * G[(cx + x) & 63]) >> 8; w = (sl[col_[x]][y] * v) >> 8;
@@ -504,7 +532,7 @@ static void phosphor_disc(int cx, int cy, int R, int sp, int q)
                 m = (lit[x][c] * w) >> 8; r += (pc[c][0] * m) >> 8; gg += (pc[c][1] * m) >> 8; b += (pc[c][2] * m) >> 8;
                 if (m > 190) { m = ((m - 190) * 3) >> 1; r += m; gg += m; b += m; }      /* the hottest part runs to white */
             }
-            px(cx + dx, cy + dy, r, gg, b); if (d + 2 * dy + 1 <= R * R) px(cx + dx, cy + dy + 1, r, gg, b);
+            for (i = 0; i < st; i++) { px(cx + dx + i, cy + dy, r, gg, b); if (d + 2 * dy + 1 <= R * R) px(cx + dx + i, cy + dy + 1, r, gg, b); }
         }
     }
 }
@@ -512,10 +540,17 @@ void cu_phosphor(int fx, int fy)
 {
     int cx = 236, cy = 193, R = 153, h; char t[80]; const char *l2;
     clip(AX, AY, AX1, AY1);
-    fill(AX, AY, AW, AH, 0);
     landing(fx, fy);
-    phosphor_disc(cx, cy, R, 32, 88);
-    rim(cx, cy, R, R + 9, 104);
+    {   /* moving about changes nothing when the beams land the same: keep the last view, and the rim for good */
+        static u8 *kept; static int kx, ky, kp, ok;
+        if (!kept) kept = (u8 *)malloc((u32)AW * AH);
+        if (ok && kept) put_area(kept);
+        if (!ok || !kept) { fill(AX, AY, AW, AH, 0); rim(cx, cy, R + 1, R + 9, 104); }
+        if (!ok || !kept || kx != land_x || ky != land_y || kp != (pattern == PAT_RED)) {
+            phosphor_disc(cx, cy, R, 32, 88);
+            if (kept) { get_area(kept); ok = 1; kx = land_x; ky = land_y; kp = pattern == PAT_RED; }
+        }
+    }
     /* where on the face */
     box(20, 42, 54, 40, GRAY(12)); fill(21, 43, 52, 38, GRAY(3)); { int mx = 21 + clampi(fx, 0, FW - 1) * 52 / FW, my = 43 + clampi(fy, 0, FH - 1) * 38 / FH; hline(mx - 4, mx + 4, my, C_SEL); vline(mx, my - 4, my + 4, C_SEL); }
     text8(20, 86, "HERE", GRAY(14));

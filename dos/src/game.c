@@ -700,25 +700,19 @@ static void mixfill(int x, int y, int w, int h, int c0, int c1)
 }
 static void board_draw(int cur)
 {
-    static int made; int i, r = -1, c = 0, x, y, tot = 0; char t[90];
-    if (!made || cur < 0) {
+    int i, r = -1, c = 0, y, tot = 0; char t[90];
+    if (cur < 0) {                    /* the whole board once, every ticket hanging; after that only the chosen one is drawn */
         mixfill(0, 0, SW, SH, rgbc(153, 102, 51), rgbc(102, 51, 0));
-        for (y = 8; y < SH; y += 16) for (x = 8; x < SW; x += 16) { fill(x, y, 3, 3, rgbc(40, 25, 15)); hline(x, x + 2, y + 3, rgbc(160, 120, 80)); }
+        for (y = 8; y < SH; y += 16) for (i = 8; i < SW; i += 16) { fill(i, y, 3, 3, rgbc(40, 25, 15)); hline(i, i + 2, y + 3, rgbc(160, 120, 80)); }
         for (i = 0; i < 7; i++) { y = 66 + i * 49; fill(11, y + 9, 126, 17, rgbc(40, 20, 12)); fill(9, y + 7, 126, 17, i == 6 ? rgbc(30, 60, 150) : i == 5 ? rgbc(30, 110, 60) : rgbc(170, 25, 35)); hline(9, 134, y + 7, rgbc(255, 160, 160)); text8(14, y + 12, chap_name[i], C_WHITE); }
-        cache_bg(); made = 0;
+        for (i = 0; i < NSTEP; i++) tot += stars[i];
+        textbig(17, 11, "THE YEAR 1982", rgbc(40, 20, 10), 2); textbig(15, 9, "THE YEAR 1982", C_AMBER, 2);
+        sprintf(t, "STARS %d OF %d", tot, NSTEP * 3); text(SW - 12 - (int)strlen(t) * 8, 8, t, C_WHITE);
+        sprintf(t, "LEVEL: %s", diffname[diff]); text8(SW - 12 - (int)strlen(t) * 8, 27, t, C_BEIGE0 + 5);
+        for (i = 0; i < NSTEP; i++) { if (steps[i].chap != r) { r = steps[i].chap; c = 0; } ticket_card(i, 150 + c++ * 80, 62 + r * 49, 0); }
+        cache_bg(); return;
     }
-    if (cur < 0) return;
     restore(0, 0, SW, SH);
-    for (i = 0; i < NSTEP; i++) tot += stars[i];
-    textbig(17, 11, "THE YEAR 1982", rgbc(40, 20, 10), 2); textbig(15, 9, "THE YEAR 1982", C_AMBER, 2);
-    sprintf(t, "STARS %d OF %d", tot, NSTEP * 3); text(SW - 12 - (int)strlen(t) * 8, 8, t, C_WHITE);
-    sprintf(t, "LEVEL: %s", diffname[diff]); text8(SW - 12 - (int)strlen(t) * 8, 27, t, C_BEIGE0 + 5);
-    for (i = 0; i < NSTEP; i++) {
-        if (steps[i].chap != r) { r = steps[i].chap; c = 0; }
-        if (i != cur) ticket_card(i, 150 + c * 80, 62 + r * 49, 0);
-        else { x = 150 + c * 80; y = 62 + r * 49; }
-        c++;
-    }
     r = steps[cur].chap; for (c = 0, i = cur; i > 0 && steps[i - 1].chap == r; i--) c++;
     ticket_card(cur, 150 + c * 80, 62 + r * 49, 1);
     fill(10, 406, 620, 68, C_INK); bevel(10, 406, 620, 68, C_PANELH, C_BLACK);
