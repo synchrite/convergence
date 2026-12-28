@@ -202,6 +202,7 @@ static void setup_job(u32 m)
 
 /* ---------------- the bench ---------------- */
 static int sel, grp, face_dirty, panel_dirty, hints, inspects, strip_sel;
+static int info_key; static char info_msg[100];   /* what the words below the picture were last drawn for */
 static int returns;               /* times Ed turned the set back at the door */
 static int bview, loupe;         /* view: 0 the face, 1 from behind with a mirror, 2 the phosphor under a microscope; loupe on the glass */
 /* Only the controls a job needs are put on the panel, in one list. grp is 0 for that list, G_STRIP for the strips. */
@@ -574,7 +575,7 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
     int k, lastsec = -1; u32 lastmsg = 0;
     setup_job(mask);
     jobtitle = title; par = partime; pattern = startpat;
-    build_list(); bview = loupe = 0; last_view = -1; hints = inspects = returns = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
+    info_key = -1; build_list(); bview = loupe = 0; last_view = -1; hints = inspects = returns = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
     workshop(); bezel(); cache_bg();
     snd_song(SONG_BENCH);
     t_start = ms_now(); face_dirty = panel_dirty = 1;
@@ -583,11 +584,15 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
         if ((now < msg_until) != (lastmsg != 0)) { lastmsg = now < msg_until; panel_dirty = 1; }
         if (diff == 1 && inspect_until && now > inspect_until) { inspect_until = 0; panel_dirty = 1; }
         if (face_dirty && !key_more()) { draw_face_part(face_dirty != 2); face_dirty = 0; panel_dirty = 1; }
-        if (panel_dirty) { draw_panel(); draw_info(); panel_dirty = 0; lastsec = -1; }
+        if (panel_dirty) {         /* the words below change far less often than the sliders */
+            int key = cur_ctl() + 64 * bview + 256 * loupe + 512 * pattern + 8192 * (now < msg_until);
+            draw_panel(); if (key != info_key || strcmp(info_msg, msg)) { draw_info(); info_key = key; strcpy(info_msg, msg); }
+            panel_dirty = 0; lastsec = -1;
+        }
         if (s != lastsec) { draw_header(); lastsec = s; present(); }
         k = key_get();
         if (!k) { vid_vsync(); continue; }
-        if (k == K_ESC) { if (confirm("Give up this job?")) return -1; face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel(); }
+        if (k == K_ESC) { if (confirm("Give up this job?")) return -1; face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel(); info_key = -1; }
         else if (k == K_TAB) { if (has_strips && ncl) { grp = grp == G_STRIP ? 0 : G_STRIP; panel_dirty = 1; if (bview == 1) face_dirty = 1; snd_sfx(SFX_CLICK); } }
         else if (k == K_UP || k == K_DOWN) {
             int d = k == K_UP ? -1 : 1;
@@ -625,7 +630,7 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
                 if (bad < 0) { on_air(); return report(s); }
                 returns++; snd_sfx(SFX_BUZZ); say(back_line[bad]);      /* not the end of the job: back to the bench, one star lighter */
             }
-            face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel();
+            face_dirty = 1; last_view = -1; restore(0, 27, 640, 453); bezel(); info_key = -1;
         }
     }
 }

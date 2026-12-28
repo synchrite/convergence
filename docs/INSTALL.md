@@ -71,7 +71,7 @@ Switches: `/BANK`, `/NOSOUND`, `/NOSB`, `/NOADLIB`. Any other argument prints he
 
 ### Writing to disk: getting the file onto the PC
 
-`CONVERGE.EXE` is about 555 KB, so it fits on any floppy.
+`CONVERGE.EXE` is about 555 KB, so it fits on a 720 KB, 1.2 MB or 1.44 MB floppy.
 
 **Floppy disk, from Windows.** Format a 1.44 MB (or 720 KB) disk as FAT and copy
 the file to it. A USB floppy drive works.

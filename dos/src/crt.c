@@ -120,30 +120,44 @@ static void seg(int c, int x0, int y0, int x1, int y1, int vert)
         else addline1(ax, ay + o, bx, by + o, c, seg_k[o + w]);
     }
 }
+static void lineflat(int x0, int y0, int x1, int y1, int c) { if (y0 == y1) hline(x0 < x1 ? x0 : x1, x0 < x1 ? x1 : x0, y0, c); else if (x0 == x1) vline(x0, y0 < y1 ? y0 : y1, y0 < y1 ? y1 : y0, c); else line(x0, y0, x1, y1, c); }
+/* All the corners of the grid are worked out once. When no gun is displaced anywhere, one white pass does for three. */
+typedef struct { short x, y; } P2;
+static P2 hv[13][19], hh[10][25], hc[49];
+static int agree(void) { int i; if (r4x || r4y || r6x || r6y) return 0; for (i = 0; i < 8; i++) if (sd[i]) return 0; return 1; }
+static int fixed_(void) { int i; for (i = 0; i < 8; i++) if (sd[i]) return 0; return 1; }       /* the same displacement everywhere */
+static void run(int c, const P2 *p, int n, int u0, int v0, int du, int dv, int m, int white, int ox, int oy, int vary, int vert)
+{
+    int i, x0, y0, x1, y1, dx = ox, dy = oy;
+    if (vary) conv(c, u0, v0, &dx, &dy);
+    x0 = p[0].x + dx; y0 = p[0].y + dy;
+    for (i = 1; i <= n; i++) {
+        if (vary) conv(c, u0 + du * i / m, v0 + dv * i / m, &dx, &dy);
+        x1 = p[i].x + dx; y1 = p[i].y + dy;
+        if (white) { int w = white - 1; if (vert) lineflat(SX(x0), SY(y0), SX(x1), SY(y1), w); else lineflat(SX(x0), SY(y0), SX(x1), SY(y1), w); }
+        else seg(c, x0, y0, x1, y1, vert);
+        x0 = x1; y0 = y1;
+    }
+}
 static void hatch(void)
 {
-    int c, k, j, x0, y0, x1, y1;
+    int c, k, j, x, y, white = 0, vary, first = 0, last = 2;
     seg_prep();
-    for (c = 0; c < 3; c++) {
-        for (k = 0; k <= 12; k++) {
-            int u = -256 + k * 512 / 12;
-            pt(c, u, -256, &x0, &y0);
-            for (j = 1; j <= 18; j++) { pt(c, u, -256 + j * 512 / 18, &x1, &y1); seg(c, x0, y0, x1, y1, 1); x0 = x1; y0 = y1; }
+    for (k = 0; k <= 12; k++) for (j = 0; j <= 18; j++) { geo(-256 + k * 512 / 12, -256 + j * 512 / 18, &x, &y); hv[k][j].x = (short)x; hv[k][j].y = (short)y; }
+    for (j = 0; j <= 9; j++) for (k = 0; k <= 24; k++) { geo(-256 + k * 512 / 24, -256 + j * 512 / 9, &x, &y); hh[j][k].x = (short)x; hh[j][k].y = (short)y; }
+    for (k = 0; k <= 48; k++) { int a = k * 256 / 48; geo(k ? COS(a) : 127, SIN(a) * 170 / 127, &x, &y); hc[k].x = (short)x; hc[k].y = (short)y; }
+    if (agree() && seg_w == 0 && seg_k[0] >= 250) { white = C_WHITE + 1; last = 0; }
+    vary = !fixed_();
+    for (c = first; c <= last; c++) {
+        int ox = 0, oy = 0; if (!vary) conv(c, 0, 0, &ox, &oy);
+        for (k = 0; k <= 12; k++) run(c, hv[k], 18, -256 + k * 512 / 12, -256, 0, 512, 18, white, ox, oy, vary, 1);
+        for (j = 0; j <= 9; j++) run(c, hh[j], 24, -256, -256 + j * 512 / 9, 512, 0, 24, white, ox, oy, vary, 0);
+        for (k = 0; k < 48; k++) {       /* the circle: each piece on its own, because its direction changes */
+            int a = (k + 1) * 256 / 48, b = k * 256 / 48, dx = ox, dy = oy, ex = ox, ey = oy;
+            if (vary) { conv(c, k ? COS(b) : 127, SIN(b) * 170 / 127, &dx, &dy); conv(c, COS(a), SIN(a) * 170 / 127, &ex, &ey); }
+            if (white) lineflat(SX(hc[k].x + dx), SY(hc[k].y + dy), SX(hc[k + 1].x + ex), SY(hc[k + 1].y + ey), white - 1);
+            else seg(c, hc[k].x + dx, hc[k].y + dy, hc[k + 1].x + ex, hc[k + 1].y + ey, abs(SIN(a)) < 90);
         }
-        for (j = 0; j <= 9; j++) {
-            int v = -256 + j * 512 / 9;
-            pt(c, -256, v, &x0, &y0);
-            for (k = 1; k <= 24; k++) { pt(c, -256 + k * 512 / 24, v, &x1, &y1); seg(c, x0, y0, x1, y1, 0); x0 = x1; y0 = y1; }
-        }
-        /* circle, three squares in radius: shows size and linearity */
-        pt(c, 127, 0, &x0, &y0);
-        for (k = 1; k <= 48; k++) {
-            int a = k * 256 / 48;
-            pt(c, COS(a), SIN(a) * 170 / 127, &x1, &y1);
-            seg(c, x0, y0, x1, y1, abs(SIN(a)) < 90);
-            x0 = x1; y0 = y1;
-        }
-        sys_idle();
     }
 }
 static void dots(void)

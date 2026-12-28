@@ -810,3 +810,10 @@ void openshop_load(FILE *f)
     for (i = 0; i < NLOG; i++) { led[i].day = get(); led[i].day |= get() << 8; led[i].kind = get() % NKIND; led[i].elec = get(); led[i].stars = clampi(get(), 0, 3); led[i].pay = get(); led[i].pay |= get() << 8; }
     for (i = 0; i < today_n; i++) today[i] = led[today_n - 1 - i];
 }
+
+/* /BENCH */
+void shop_bench(u32 *t)
+{
+    u32 a; if (!started) new_shop(); if (!bg) bg = (u8 *)malloc((u32)SW * SH); fill_counter();
+    a = ms_now(); shop_paint(0); t[0] = ms_now() - a; a = ms_now(); resel(1); vid_present(); t[1] = ms_now() - a;
+}

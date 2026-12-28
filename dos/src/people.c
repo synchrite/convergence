@@ -761,3 +761,12 @@ void year_end(int got, int max)
         if (!k) vid_vsync();
     }
 }
+
+/* /BENCH */
+void people_bench(u32 *t)
+{
+    u32 a = ms_now(); int i;
+    portrait(3, 0, 0, 0, 24, 60); t[0] = ms_now() - a; a = ms_now(); portrait(3, 0, 0, 0, 24, 60); t[1] = ms_now() - a;
+    a = ms_now(); counter_draw(3, 0); t[2] = ms_now() - a;
+    a = ms_now(); i = scene_load(SCN_SHOP); t[3] = ms_now() - a; if (!i) scene_leave();
+}

@@ -600,3 +600,17 @@ fix problems later.
 - Checked in js-dos: title, the year, a customer's scene, the manual page, the
   bench and its views, the open shop, its catalogue and one of its jobs. The
   fault-finding screens were checked only in the host test layer.
+
+## 2026-12-28: music replaced, speed
+
+- Reported: runs poorly, and the music is awful.
+- Music: the four songs of 2026-12-25 are gone. Their replacements are
+  arrangements of the tune in the earlier browser game, which the owner had
+  liked, with its voice settings converted to the AdLib. Drums are samples mixed
+  into an auto-initialised Sound Blaster ring (DSP 2 or later); without one the
+  AdLib's own drums are used, quieter than before.
+- Speed on the page: the emulator was held to the pace of a 486/66. It now runs
+  up to about four times faster, and slows down if the browser cannot keep up.
+- Speed in the program: the crosshatch works out its corners once and draws a
+  converged grid in one pass; the text under the picture is redrawn only when
+  it changes.

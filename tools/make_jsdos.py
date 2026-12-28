@@ -11,7 +11,7 @@ memsize=8
 [cpu]
 core=auto
 cputype=auto
-cycles=fixed 26800
+cycles=max 100% limit 100000
 [mixer]
 rate=44100
 nosound=false
