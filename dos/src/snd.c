@@ -1,7 +1,9 @@
-/* Sound: AdLib (OPL2) music and effects, Sound Blaster digitised effects, PC speaker fallback.
+/* Sound: AdLib (OPL2) music and effects, Sound Blaster drums and effects, PC speaker fallback.
    The music is stepped from the timer interrupt (sys.c calls snd_tick 146 times a second), so the
-   tempo does not depend on how long the screen takes to draw. Everything else is polled.
-   OPL2 channels: 0 bass, 1 and 2 chords, 3 melody, 4 arpeggio, 5 effects; 6 to 8 are the rhythm voices. */
+   tempo does not depend on how long the screen takes to draw.
+   With a Sound Blaster (DSP 2 or later) the drums are samples, mixed a little ahead of the card's place in a ring
+   that it plays for ever; that leaves nine AdLib channels: 0 bass, 1 2 6 chord, 3 melody, 4 arpeggio, 5 effects,
+   7 sub bass, 8 echo. Without one, channels 6 to 8 become the chip's own rhythm voices and the chord has two notes. */
 #include <i86.h>
 #include <conio.h>
 #include <ctype.h>
@@ -97,93 +99,6 @@ static void opl_reset(void)
     }
 }
 
-/* ---------------- music ----------------
-   A song is an order list of sections (song.h, made by tools/gen_song.py). A section names six tracks of 64 steps
-   and a kit of instruments. Step lengths are whole timer ticks, so the beat has no jitter; the four numbers are the
-   four steps of one beat, and unequal numbers make the swing. A beat of 78 ticks is 112 beats a minute. */
-typedef struct { u8 in[5], att[5], dr; } Kit;
-#include "song.h"
-typedef struct { u8 len[4]; int norder, loop; const u8 *order; } Song;
-static const Song songs[] = {
-  { { 0, 0, 0, 0 }, 0, 0, 0 },
-  { { 22, 17, 22, 17 }, sizeof order_title, LOOP_TITLE, order_title },    /* title: 112, light swing on the sixteenths */
-  { { 24, 20, 24, 20 }, sizeof order_bench, LOOP_BENCH, order_bench },    /* bench: 99, laid back */
-  { { 36, 36, 20, 20 }, sizeof order_shop, LOOP_SHOP, order_shop },       /* shop: 78, swung eighths */
-  { { 23, 23, 23, 22 }, sizeof order_fault, LOOP_FAULT, order_fault }     /* fault: 96, straight as a clock */
-};
-#define ACCENT 6                       /* an accented note is this much louder, in steps of 0.75 dB */
-static struct {
-    const Song *s; const Kit *k; const u8 *t[6];
-    int oi, pos, on, left, kick;
-    u8 lev[5], acc[5], cur[5];         /* carrier level register: plain, accented, as last written */
-    u8 hat, sn, lhat[4], lsn[2];       /* hi-hat and snare kind as last written, and their levels */
-} mus;
-static int bd_reg;
-static int lim63(int v) { return v > 63 ? 63 : v; }
-/* The rhythm voices: bass drum on channel 6, hi-hat and snare on 7, tom and cymbal on 8. */
-static const u8 hat_ad[4] = { 0xF8, 0xF9, 0xF6, 0x97 };      /* attack and decay: closed, soft, open, brush */
-static const u8 kick_lo[4] = { 0x57, 0xA4, 0x30, 0x20 }, kick_hi[4] = { 0x0D, 0x0D, 0x0E, 0x0F };   /* the kick's pitch falls: read from the end */
-static void drums_level(int att)
-{
-    opl(0x53, lim63(att)); opl(0x52, lim63(0x04 + att)); opl(0x55, lim63(0x0A + att));      /* bass drum, tom, cymbal */
-    mus.lhat[0] = (u8)lim63(0x06 + att); mus.lhat[1] = (u8)lim63(0x10 + att);
-    mus.lhat[2] = (u8)lim63(0x0A + att); mus.lhat[3] = (u8)lim63(0x08 + att);
-    mus.lsn[0] = (u8)lim63(0x01 + att); mus.lsn[1] = (u8)lim63(0x0F + att);
-    mus.hat = mus.sn = 255;            /* written again at the next stroke */
-}
-static void drums_init(void)
-{
-    static const u8 d[6][5] = {        /* operator, characteristic, level, attack/decay, sustain/release */
-        { 0x10, 0x00, 0x0E, 0xF9, 0x88 }, { 0x13, 0x00, 0x3F, 0xF6, 0x67 },     /* bass drum: modulator, carrier */
-        { 0x11, 0x01, 0x3F, 0xF8, 0xF7 },                                       /* hi-hat */
-        { 0x14, 0x01, 0x3F, 0xF7, 0x67 },                                       /* snare */
-        { 0x12, 0x02, 0x3F, 0xF6, 0x57 },                                       /* tom */
-        { 0x15, 0x01, 0x3F, 0xF5, 0x55 } };                                     /* cymbal */
-    int i;
-    for (i = 0; i < 6; i++) {
-        opl(0x20 + d[i][0], d[i][1]); opl(0x40 + d[i][0], d[i][2]); opl(0x60 + d[i][0], d[i][3]); opl(0x80 + d[i][0], d[i][4]); opl(0xE0 + d[i][0], 0);
-    }
-    opl(0xC6, 0x08); opl(0xC7, 0x00); opl(0xC8, 0x00);
-    opl(0xA6, 0x57); opl(0xB6, 0x0D);      /* bass drum pitch */
-    opl(0xA7, 0x00); opl(0xB7, 0x0E);      /* hi-hat and snare */
-    opl(0xA8, 0xC0); opl(0xB8, 0x09);      /* tom and cymbal */
-    bd_reg = 0x20; opl(0xBD, bd_reg);
-}
-static void mus_ins(int c)
-{
-    int cl = ins[mus.k->in[c]].cl, lv = lim63((cl & 63) + mus.k->att[c]);
-    opl_ins(c, mus.k->in[c], mus.k->att[c]);
-    mus.lev[c] = mus.cur[c] = (u8)((cl & 0xC0) | lv);
-    mus.acc[c] = (u8)((cl & 0xC0) | (lv > ACCENT ? lv - ACCENT : 0));
-}
-/* Point the tracks at the section and change what differs in the kit. nch is 3 while a jingle has channels 3 and 4. */
-static void mus_sect(int nch)
-{
-    const u8 *p = song_sect[mus.s->order[mus.oi]];
-    const Kit *k = &song_kit[p[6]], *old = mus.k;
-    int c;
-    for (c = 0; c < 6; c++) mus.t[c] = song_trk[p[c]];
-    if (k == old) return;
-    mus.k = k;
-    for (c = 0; c < nch; c++) if (!old || k->in[c] != old->in[c] || k->att[c] != old->att[c]) mus_ins(c);
-    if (!old || k->dr != old->dr) drums_level(k->dr);
-}
-static void mus_start(const Song *s)
-{
-    int c;
-    _disable();
-    mus.on = 0;
-    _enable();
-    for (c = 0; c < 5; c++) opl_off(c);
-    opl(0xBD, 0); bd_reg = 0;
-    mus.s = s; mus.k = 0; mus.oi = 0; mus.pos = 0; mus.kick = 0;
-    if (!s || !s->norder) return;
-    drums_init();
-    mus_sect(5);
-    mus.left = 1;                /* the first step sounds at once */
-    mus.on = 1;
-}
-
 /* ---------------- jingles: two voices, borrowed from the melody and arpeggio channels ---------------- */
 #define MAXSTEP 16
 typedef struct { int stepms, nch; const char *trk[2]; u8 in[2], att[2]; } Jing;
@@ -193,6 +108,126 @@ static const Jing jings[] = {
   { 70, 1, { "G5 C6 E6 . -", 0 }, { I_CHIME }, { 0 } }
 };
 static struct { const Jing *s; u8 note[2][MAXSTEP]; int len, pos, on; u32 acc; } jin;
+/* ---------------- samples through the Sound Blaster ---------------- */
+#include "song.h"
+#define RING 2048                       /* about a tenth of a second */
+#define LEAD 290                        /* how far ahead of the card to mix: two timer ticks */
+static u8 *ring;                        /* the memory the card plays, 8 bit, 128 is silence */
+static int ring_wp, ring_on;
+typedef struct { const signed char *p; int left, vol, half, frac; } Voice;     /* vol 256 = as made; half: made at 11 kHz */
+static Voice vo[4];                     /* kick and tom, snare, hat, effects */
+static void smp_start(int v, const signed char *p, int n, int vol, int half) { vo[v].left = 0; vo[v].p = p; vo[v].vol = vol; vo[v].half = half; vo[v].frac = 0; vo[v].left = n; }
+static int dma_pos(void)
+{
+    static const u8 cnt[4] = { 1, 3, 5, 7 }; int a, b, i;
+    for (i = 0; i < 4; i++) {           /* read twice: the count can roll over between its two bytes */
+        outp(0x0C, 0); a = inp(cnt[sb_dma]); a |= inp(cnt[sb_dma]) << 8;
+        b = inp(cnt[sb_dma]); b |= inp(cnt[sb_dma]) << 8;
+        if (a - b >= 0 && a - b < 32) break;
+    }
+    return (RING - 1 - b) & (RING - 1);
+}
+static void ring_mix(void)
+{
+    static short mix[RING]; int pos = dma_pos(), n, i, v, w;
+    inp(sb_base + 0xE);                 /* acknowledge the block; its interrupt line is masked */
+    n = (pos + LEAD - ring_wp) & (RING - 1);
+    if (n > RING / 2) { ring_wp = pos; n = LEAD; }     /* fell behind: start again from where the card is */
+    if (!n) return;
+    memset(mix, 0, n * sizeof mix[0]);
+    for (v = 0; v < 4; v++) if (vo[v].left > 0) {
+        Voice *q = &vo[v]; const signed char *p = q->p; int k = q->vol;
+        if (q->half) { for (i = 0; i < n && q->left > 0; i++) { mix[i] += (short)((*p * k) >> 8); if (q->frac ^= 1) ; else { p++; q->left--; } } }
+        else { int m = n < q->left ? n : q->left; for (i = 0; i < m; i++) mix[i] += (short)((p[i] * k) >> 8); p += m; q->left -= m; }
+        q->p = p;
+    }
+    for (i = 0; i < n; i++) { w = mix[i]; ring[(ring_wp + i) & (RING - 1)] = (u8)(w > 127 ? 255 : w < -127 ? 1 : w + 128); }
+    ring_wp = (ring_wp + n) & (RING - 1);
+    for (i = 0; i < 256; i += 4) *(int *)(ring + ((ring_wp + 3 + i) & (RING - 4))) = 0x80808080;     /* silence beyond, in case a tick is late */
+}
+
+/* ---------------- music ----------------
+   A song is an order list of sections (song.h, made by tools/gen_song.py). A section names nine tracks of 64 steps
+   and a kit of instruments. Step lengths are whole timer ticks, so the beat has no jitter; the four numbers are the
+   four steps of one beat, and unequal numbers make the swing. A beat of 78 ticks is 112 beats a minute. */
+typedef struct { u8 len[4]; int norder, loop; const u8 *order; } Song;
+static const Song songs[] = {
+  { { 0, 0, 0, 0 }, 0, 0, 0 },
+  { { 22, 17, 22, 17 }, sizeof order_title, LOOP_TITLE, order_title },    /* 112 beats a minute, light swing */
+  { { 23, 19, 23, 19 }, sizeof order_bench, LOOP_BENCH, order_bench },    /* 104 */
+  { { 29, 25, 29, 25 }, sizeof order_shop, LOOP_SHOP, order_shop },       /* 81 */
+  { { 24, 20, 24, 20 }, sizeof order_fault, LOOP_FAULT, order_fault }     /* 99 */
+};
+#define ACCENT 3                        /* an accented note is this much louder, in steps of 0.75 dB */
+static const u8 vch[NVOICE] = { 0, 1, 2, 3, 4, 6, 7, 8 };       /* channel, and track number, of each voice */
+static struct { const Song *s; const Kit *k; const u8 *t[9]; int oi, pos, on, left, nv; u8 lev[NVOICE], cur[NVOICE]; } mus;
+static int bd_reg;
+static int lim63(int v) { return v > 63 ? 63 : v; }
+/* The chip's own drums, for a machine with no Sound Blaster: kept short and quiet, because its noise is harsh. */
+static void rhythm_init(int dr)
+{
+    static const u8 d[5][5] = { { 0x10, 0x00, 0x0E, 0xF9, 0x88 }, { 0x13, 0x00, 0x02, 0xF7, 0x78 }, { 0x11, 0x01, 0x18, 0xFA, 0xFA }, { 0x14, 0x01, 0x0C, 0xF8, 0x88 }, { 0x12, 0x02, 0x0C, 0xF7, 0x78 } };
+    int i, att = dr > 150 ? 0 : 6;
+    for (i = 0; i < 5; i++) { opl(0x20 + d[i][0], d[i][1]); opl(0x40 + d[i][0], lim63(d[i][2] + (i ? att : 0))); opl(0x60 + d[i][0], d[i][3]); opl(0x80 + d[i][0], d[i][4]); opl(0xE0 + d[i][0], 0); }
+    opl(0xC6, 0x08); opl(0xC7, 0x00); opl(0xC8, 0x00);
+    opl(0xA6, 0x57); opl(0xB6, 0x0D); opl(0xA7, 0x00); opl(0xB7, 0x0A); opl(0xA8, 0xC0); opl(0xB8, 0x09);
+    bd_reg = 0x20; opl(0xBD, bd_reg);
+}
+static void mus_ins(int v)
+{
+    const u8 *p = mus_inst[mus.k->in[v]]; int c = vch[v], m = opoff[c];
+    opl(0x20 + m, p[0]); opl(0x23 + m, p[1]); opl(0x40 + m, p[2]); opl(0x43 + m, mus.k->att[v]);
+    opl(0x60 + m, p[3]); opl(0x63 + m, p[4]); opl(0x80 + m, p[5]); opl(0x83 + m, p[6]);
+    opl(0xE0 + m, 0); opl(0xE3 + m, 0); opl(0xC0 + c, p[7]);
+    mus.lev[v] = mus.cur[v] = mus.k->att[v];
+}
+static void mus_sect(void)
+{
+    const u8 *p = song_sect[mus.s->order[mus.oi]]; const Kit *k = &song_kit[p[9]]; int v;
+    for (v = 0; v < 9; v++) mus.t[v] = song_trk[p[v]];
+    if (k == mus.k) return;
+    mus.k = k;
+    for (v = 0; v < mus.nv; v++) if (!jin.on || v < 3 || v > 4) mus_ins(v);
+    if (!ring_on) rhythm_init(k->dr);
+}
+static void drum_hit(int m)
+{
+    int dr = mus.k->dr;
+    if (!ring_on) { m &= 31; opl(0xBD, bd_reg & ~m); opl(0xBD, bd_reg | m); return; }
+    if (m & 16) smp_start(0, dr_kick, sizeof dr_kick, dr, 0);
+    if (m & 4) smp_start(0, dr_tom, sizeof dr_tom, dr, 0);
+    if (m & 8) smp_start(1, dr_snare, sizeof dr_snare, m & 128 ? dr >> 1 : dr, 0);
+    if (m & 1) { if (m & 64) smp_start(2, dr_open, sizeof dr_open, dr, 0); else smp_start(2, dr_hat, sizeof dr_hat, m & 32 ? (dr * 5) >> 3 : dr, 0); }
+}
+static void mus_start(const Song *s)
+{
+    int c;
+    _disable(); mus.on = 0; _enable();
+    for (c = 0; c < 9; c++) if (c != 5) opl_off(c);
+    opl(0xBD, 0); bd_reg = 0;
+    mus.s = s; mus.k = 0; mus.oi = 0; mus.pos = 0; mus.nv = ring_on ? NVOICE : 5;
+    if (!s || !s->norder) return;
+    mus_sect();
+    mus.left = 1;                /* the first step sounds at once */
+    mus.on = 1;
+}
+static void mus_step(void)
+{
+    int p = mus.pos, v;
+    if (!p) mus_sect();
+    mus.left = mus.s->len[p & 3];
+    for (v = 0; v < mus.nv; v++) {
+        int c = vch[v], n = mus.t[c][p], lv;
+        if (!n || (jin.on && (v == 3 || v == 4))) continue;
+        if (n == 1) { opl_off(c); continue; }
+        lv = mus.lev[v]; if ((n & 128) && lv >= ACCENT) lv -= ACCENT;
+        if (lv != mus.cur[v]) { mus.cur[v] = (u8)lv; opl(0x43 + opoff[c], lv); }
+        opl_on(c, n & 127);
+    }
+    if (mus.t[5][p]) drum_hit(mus.t[5][p]);
+    if (++mus.pos >= SONG_STEPS) { mus.pos = 0; if (++mus.oi >= mus.s->norder) mus.oi = mus.s->loop; }
+}
+
 static int parse(const char *t, u8 *out)
 {
     int n = 0;
@@ -225,34 +260,10 @@ static int sfx_left, hum_t;
 void snd_tick(void)
 {
     int c;
+    if (ring_on) ring_mix();
     if (!snd_adlib) return;
     in_tick = 1;
-    if (mus.on) {
-        if (mus.kick) { mus.kick--; opl(0xA6, kick_lo[mus.kick]); opl(0xB6, kick_hi[mus.kick]); }
-        if (--mus.left <= 0) {
-            int p = mus.pos, nch = jin.on ? 3 : 5, m;
-            if (!p) mus_sect(nch);
-            mus.left = mus.s->len[p & 3];
-            for (c = 0; c < nch; c++) {
-                int v = mus.t[c][p], lv;
-                if (!v) continue;
-                if (v == 1) { opl_off(c); continue; }
-                lv = v & 128 ? mus.acc[c] : mus.lev[c];
-                if (lv != mus.cur[c]) { mus.cur[c] = (u8)lv; opl(0x43 + opoff[c], lv); }
-                opl_on(c, v & 127);
-            }
-            m = mus.t[5][p];
-            if (m) {
-                int h = (m >> 5) & 3, g = m >> 7;
-                if ((m & 1) && h != mus.hat) { mus.hat = (u8)h; opl(0x51, mus.lhat[h]); opl(0x71, hat_ad[h]); }
-                if ((m & 8) && g != mus.sn) { mus.sn = (u8)g; opl(0x54, mus.lsn[g]); }
-                if (m & 16) { mus.kick = 3; opl(0xA6, kick_lo[3]); opl(0xB6, kick_hi[3]); }
-                m &= 31;
-                opl(0xBD, bd_reg & ~m); opl(0xBD, bd_reg | m);
-            }
-            if (++mus.pos >= SONG_STEPS) { mus.pos = 0; if (++mus.oi >= mus.s->norder) mus.oi = mus.s->loop; }
-        }
-    }
+    if (mus.on && --mus.left <= 0) mus_step();
     if (jin.on) {
         jin.acc += 6866;
         while (jin.on && jin.acc >= (u32)jin.s->stepms * 1000) {
@@ -287,9 +298,9 @@ static void spk_seq(const u16 *fm, int n)
 }
 
 /* ---------------- Sound Blaster (8 bit, single cycle DMA, polled) ---------------- */
-static u8 *dmabuf; static u32 dmaphys;
-static int sb_busy; static u8 picmask_old; static int pic_saved;
-static u8 *smp[3]; static int smplen[3];
+static u32 dmaphys;
+static u8 picmask_old; static int pic_saved;
+static signed char *smp[3]; static int smplen[3];
 static void tiny_delay(int n) { while (n-- > 0) inp(0x388); }
 static int dsp_write(int v)
 {
@@ -329,7 +340,7 @@ static void make_samples(void)
 {
     int i, n; u16 p1 = 0, p2 = 0, p3 = 0;
     /* degauss: mains hum that swells and dies away, with a thump at the start */
-    n = smplen[0] = 14000; smp[0] = (u8 *)malloc(n);
+    n = smplen[0] = 14000; smp[0] = (signed char *)malloc(n);
     for (i = 0; i < n; i++) {
         int env = (n - i) / 55, wob, s;                 /* 254..0 */
         p1 += 60 * 65536L / 11025; p2 += 120 * 65536L / 11025; p3 += 7 * 65536L / 11025;
@@ -339,13 +350,13 @@ static void make_samples(void)
         if (i < 700) s += noise() * (700 - i) / 1400;
         if (s > 127) s = 127;
         if (s < -127) s = -127;
-        smp[0][i] = (u8)(128 + s);
+        smp[0][i] = (signed char)s;
     }
     /* click: a relay or a pot detent */
-    n = smplen[1] = 450; smp[1] = (u8 *)malloc(n);
-    for (i = 0; i < n; i++) smp[1][i] = (u8)(128 + noise() * (n - i) / n * (n - i) / n / 2);
+    n = smplen[1] = 450; smp[1] = (signed char *)malloc(n);
+    for (i = 0; i < n; i++) smp[1][i] = (signed char)(noise() * (n - i) / n * (n - i) / n / 2);
     /* thunk: rubber stamp */
-    n = smplen[2] = 2600; smp[2] = (u8 *)malloc(n); p1 = 0;
+    n = smplen[2] = 2600; smp[2] = (signed char *)malloc(n); p1 = 0;
     for (i = 0; i < n; i++) {
         int f = 120 - i * 80 / n, s;
         p1 += (u16)(f * 65536L / 11025);
@@ -353,7 +364,7 @@ static void make_samples(void)
         if (i < 300) s += noise() * (300 - i) / 500;
         if (s > 127) s = 127;
         if (s < -127) s = -127;
-        smp[2][i] = (u8)(128 + s);
+        smp[2][i] = (signed char)s;
     }
 }
 static int sb_init(void)
@@ -363,38 +374,31 @@ static int sb_init(void)
     if (sb_dma > 3 || sb_dma == 2) return 0;
     if (!dsp_reset()) return 0;
     dsp_write(0xE1); sb_ver = dsp_read() << 8; sb_ver |= dsp_read() & 255;
-    /* 32 KB of conventional memory; use a 16 KB part that does not cross a 64 KB page */
-    r.w.ax = 0x100; r.w.bx = 0x800; int386(0x31, &r, &r);
+    if (sb_ver < 0x200) return 0;      /* the first cards cannot play a ring; they still have the AdLib part */
+    /* 4 KB of conventional memory: the ring must not cross a 64 KB page */
+    r.w.ax = 0x100; r.w.bx = 0x100; int386(0x31, &r, &r);
     if (r.x.cflag) return 0;
     a = (u32)r.w.ax << 4;
-    if ((a & 0xFFFF) + 16384 > 0x10000) a = (a + 0xFFFF) & ~0xFFFFul;
-    dmaphys = a; dmabuf = (u8 *)a;
+    if ((a & 0xFFFF) + RING > 0x10000) a = (a + 0xFFFF) & ~0xFFFFul;
+    dmaphys = a; ring = (u8 *)a; memset(ring, 128, RING);
     make_samples();
     /* keep the card's interrupt line masked: completion is polled */
     if (sb_irq < 8) { picmask_old = (u8)inp(0x21); outp(0x21, picmask_old | (1 << sb_irq)); pic_saved = 1; }
     dsp_write(0xD1);
+    {   /* play the ring for ever: auto-initialised DMA, 22222 samples a second */
+        static const u8 addr[4] = { 0, 2, 4, 6 }, cnt[4] = { 1, 3, 5, 7 }, page[4] = { 0x87, 0x83, 0x81, 0x82 };
+        outp(0x0A, 4 | sb_dma); outp(0x0C, 0); outp(0x0B, 0x58 | sb_dma);
+        outp(addr[sb_dma], dmaphys & 255); outp(addr[sb_dma], (dmaphys >> 8) & 255); outp(page[sb_dma], (dmaphys >> 16) & 255);
+        outp(cnt[sb_dma], (RING - 1) & 255); outp(cnt[sb_dma], (RING - 1) >> 8);
+        outp(0x0A, sb_dma);
+        dsp_write(0x40); dsp_write(211);
+        dsp_write(0x48); dsp_write((RING - 1) & 255); dsp_write((RING - 1) >> 8);
+        dsp_write(0x1C);
+    }
+    ring_wp = 0; ring_on = 1;
     return 1;
 }
-static void sb_play(int n)
-{
-    static const u8 addr[4] = { 0, 2, 4, 6 }, cnt[4] = { 1, 3, 5, 7 }, page[4] = { 0x87, 0x83, 0x81, 0x82 };
-    int len = smplen[n];
-    if (len > 16000) len = 16000;
-    if (sb_busy) { dsp_write(0xD0); inp(sb_base + 0xE); }
-    memcpy(dmabuf, smp[n], len);
-    outp(0x0A, 4 | sb_dma); outp(0x0C, 0); outp(0x0B, 0x48 | sb_dma);
-    outp(addr[sb_dma], dmaphys & 255); outp(addr[sb_dma], (dmaphys >> 8) & 255); outp(page[sb_dma], (dmaphys >> 16) & 255);
-    outp(cnt[sb_dma], (len - 1) & 255); outp(cnt[sb_dma], (len - 1) >> 8);
-    outp(0x0A, sb_dma);
-    dsp_write(0x40); dsp_write(256 - 1000000 / 11025);
-    dsp_write(0x14); dsp_write((len - 1) & 255); dsp_write((len - 1) >> 8);
-    sb_busy = 1;
-}
-static void sb_poll(void)
-{
-    if (!sb_busy) return;
-    if (inp(0x08) & (1 << sb_dma)) { inp(sb_base + 0xE); sb_busy = 0; }   /* terminal count reached */
-}
+static void sb_play(int n) { smp_start(3, smp[n], smplen[n], 256, 1); }
 
 /* ---------------- effects ---------------- */
 void snd_sfx(int n)
@@ -444,7 +448,6 @@ void snd_poll(u32 now)
     if (dt <= 0) { if (dt < -1000) last = now; return; }
     last = now;
     if (dt > 250) dt = 250;
-    if (snd_sb) sb_poll();
     if (spn) {
         spt += dt;
         if (spt >= spq[spi].ms) { spt = 0; if (++spi >= spn) { spn = 0; spk(0); } else spk(spq[spi].f); }
@@ -459,9 +462,9 @@ void snd_init(void)
 }
 void snd_done(void)
 {
-    snd_ready = 0; mus.on = 0; jin.on = 0;
+    snd_ready = 0; mus.on = 0; jin.on = 0; ring_on = 0;
     spk(0);
     if (snd_adlib) opl_reset();
-    if (snd_sb) { dsp_write(0xD0); dsp_write(0xD3); dsp_reset(); }
+    if (snd_sb) { dsp_write(0xDA); dsp_write(0xD0); dsp_write(0xD3); dsp_reset(); outp(0x0A, 4 | sb_dma); }
     if (pic_saved) outp(0x21, picmask_old);
 }
