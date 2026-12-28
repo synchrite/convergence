@@ -20,12 +20,12 @@ Switches: `/BANK` (force bank switching), `/NOSOUND`, `/NOSB`, `/NOADLIB`,
 
 ## What is in it
 
-**The year 1982.** You are the apprentice in Ed's repair shop. Twenty-two
-tickets hang on a pegboard, in seven chapters: geometry, picture, purity,
-static convergence, dynamic convergence, faults, and the exam. The small screen
+**The year 1982.** You are the apprentice in Ed's repair shop. Twenty-nine
+tickets hang on a pegboard, in eight chapters: geometry, picture, purity,
+static convergence, dynamic convergence, the chassis, hard cases, and the exam. The small screen
 on each ticket shows the complaint; once the set is mended it shows colour
-bars. A customer brings each set in, Ed says what to look for, and the first
-job of a chapter opens with his page from the service manual.
+bars. A customer brings each set in, Ed says what to look for, and most jobs
+open with a short game about the one principle they stand on. ESC skips it.
 
 **The service bench** (sixteen alignment jobs). The customer's monitor, with
 only the controls the job needs. Four ways to look at it:
@@ -40,10 +40,27 @@ only the controls the job needs. Four ways to look at it:
 Up and Down choose a control, Left and Right turn it, D degausses, H hints,
 Enter ships the set.
 
-**Fault finding** (six electronic faults). A sick set on the bench, a meter, an
-oscilloscope and a service sheet. Arrow keys move the probe, M is the meter, O
-the scope, P the mains switch, C discharges the tube, R replaces the part under
-the cursor, Tab opens the service sheet. A wrong part costs a star, not the job.
+**The chassis** (thirteen sets). The repair is done on the parts themselves, on
+a board seen from above, with the picture live in a small mirror. Arrow keys
+move from part to part.
+
+| Key | What it does |
+|---|---|
+| Enter | Look at the part close up, or put the trimmer in an adjustment and turn it with Left and Right |
+| M, O | Measure the part: volts with the power on, ohms with it off; O swaps meter and oscilloscope |
+| R | Replace it: unsolder each leg, choose the right spare, fit it the right way round, solder it in |
+| S | Resolder its joints |
+| F | Turn the board over and look at the solder side (left and right change places) |
+| Tab | Main board, neck board, and on some sets the yoke and rings |
+| P, C | Mains switch; discharge the tube |
+| Space | Lean round and look at the whole screen, with the hand still on the control |
+| H, D | A hint from Ed; degauss |
+
+The later sets have up to four bad parts and the adjustments that go with them.
+The order matters: parts, B+, size and centre, purity, convergence.
+
+**The small games** (eighteen). Under Handbook in the main menu, together with
+Ed's notes.
 
 **The open shop.** After the year the shop is yours: sets come in at random,
 and what you earn buys tools, parts and help.

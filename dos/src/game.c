@@ -2,7 +2,7 @@
 #include "g.h"
 
 static int diff;                 /* 0 apprentice, 1 journeyman, 2 master */
-#define NSTEP 22                 /* steps of the year: alignment jobs and electronic faults, in order */
+#define NSTEP 29                 /* steps of the year: alignment jobs and electronic faults, in order */
 static u8 stars[NSTEP];
 static u8 *bgcache;
 static u32 faultmask;
@@ -13,17 +13,18 @@ static void save(void)
 {
     FILE *f = fopen("CONVERGE.SAV", "wb");
     if (!f) return;
-    fputc('C', f); fputc('3', f); fputc(diff, f); fputc(snd_music_on, f); fputc(snd_sfx_on, f);
+    fputc('C', f); fputc('4', f); fputc(diff, f); fputc(snd_music_on, f); fputc(snd_sfx_on, f);
     fwrite(stars, 1, NSTEP, f); openshop_save(f); fclose(f);
 }
 static void load(void)
 {
-    static const u8 old_step[10] = { 0, 1, 2, 4, 6, 7, 9, 10, 12, 21 };     /* where the ten jobs of the older game are now */
+    static const u8 old_step[10] = { 0, 1, 2, 4, 6, 7, 9, 10, 12, 25 };     /* where the ten jobs of the older game are now */
     u8 o[10]; int i, ver; FILE *f = fopen("CONVERGE.SAV", "rb");
     if (!f) return;
-    if (fgetc(f) == 'C' && ((ver = fgetc(f)) >= '1' && ver <= '3')) {
+    if (fgetc(f) == 'C' && ((ver = fgetc(f)) >= '1' && ver <= '4')) {
         diff = (fgetc(f) & 255) % 3; snd_music_on = fgetc(f) & 1; snd_sfx_on = fgetc(f) & 1;
-        if (ver == '3') { if (fread(stars, 1, NSTEP, f) == NSTEP) openshop_load(f); }
+        if (ver == '4') { if (fread(stars, 1, NSTEP, f) == NSTEP) openshop_load(f); }
+        else if (ver == '3') { if (fread(stars, 1, 22, f) == 22) { stars[24] = stars[20]; stars[25] = stars[21]; stars[20] = stars[21] = 0; openshop_load(f); } }     /* the year of 22 tickets */
         else if (fread(o, 1, 10, f) == 10) for (i = 0; i < 10; i++) stars[old_step[i]] = o[i];
         for (i = 0; i < NSTEP; i++) if (stars[i] > 3) stars[i] = 3;
     }
@@ -305,6 +306,24 @@ static void yoke_diagram(int cx, int cy)
     { char t[30]; sprintf(t, "STRIPS USED %d/8", used); text8(cx - 60, cy + 84, t, used >= 8 ? C_LEDR : GRAY(14)); }
     text8(cx - 68, cy + 96, "RED +   BLUE -", GRAY(11));
 }
+/* where the hand is: a piece of the view behind the set, kept until another control is picked */
+#define HW 142
+#define HH 116
+static u8 *hand_; static int hand_ctl = -1;
+static void hand_view(int x, int y)
+{
+    int j; static u8 *keep;
+    if (!hand_) hand_ = (u8 *)malloc(HW * HH); if (!keep) keep = (u8 *)malloc((u32)460 * SH); if (!hand_ || !keep) return;
+    if (hand_ctl != sel) {
+        int hx, hy; for (j = 0; j < SH; j++) memcpy(keep + (u32)j * 460, back + (u32)j * SW, 460);
+        cu_back_draw(sel, 0); cu_hand(&hx, &hy); hx -= HW / 2; hy -= HH / 2; if (hx < FX) hx = FX; if (hy < FY) hy = FY; if (hx > FX + FW - HW) hx = FX + FW - HW; if (hy > FY + FH - HH) hy = FY + FH - HH;
+        for (j = 0; j < HH; j++) memcpy(hand_ + j * HW, back + (u32)(hy + j) * SW + hx, HW);
+        for (j = 0; j < SH; j++) memcpy(back + (u32)j * SW, keep + (u32)j * 460, 460);
+        hand_ctl = sel;
+    }
+    for (j = 0; j < HH; j++) memcpy(back + (u32)(y + j) * SW + x, hand_ + j * HW, HW);
+    box(x - 1, y - 1, HW + 2, HH + 2, C_BLACK); text8(x, y - 11, "YOUR HAND (B)", GRAY(14));
+}
 static void draw_panel(void)
 {
     int i, n = 0, y; char t[40];
@@ -333,7 +352,8 @@ static void draw_panel(void)
             y = PY + 40 + ncl * 22;
             text8(PX + 8, y, "D  DEGAUSS", (faultmask & F_MAGNET) ? C_WHITE : GRAY(11));
             text8(PX + 8, y + 12, magnetized && diff == 0 ? "   mask magnetised" : "", C_LEDR);
-            if (has_strips) text8(PX + 8, y + 28, "TAB  STRIPS", C_WHITE);
+            if (has_strips) text8(PX + 8, y + 24, "TAB  STRIPS", C_WHITE);
+            if (ncl && ncl <= 4 && bview == 0) hand_view(PX + (PW - HW) / 2, PY + PH - 50 - HH);
         }
     }
     /* quality control lamps */
@@ -575,7 +595,7 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
     int k, lastsec = -1; u32 lastmsg = 0;
     setup_job(mask);
     jobtitle = title; par = partime; pattern = startpat;
-    info_key = -1; build_list(); bview = loupe = 0; last_view = -1; hints = inspects = returns = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
+    info_key = hand_ctl = -1; build_list(); bview = loupe = 0; last_view = -1; hints = inspects = returns = 0; msg_until = 0; inspect_until = 0; degauss_at = 0;
     workshop(); bezel(); cache_bg();
     snd_song(SONG_BENCH);
     t_start = ms_now(); face_dirty = panel_dirty = 1;
@@ -639,14 +659,19 @@ int run_bench_job(const char *title, u32 faults, int par_seconds, int pattern_) 
 /* ---------------- the year: tickets on a pegboard ---------------- */
 typedef struct { u8 kind, idx, week, chap; } Step;        /* kind 0: alignment job idx; 1: electronic fault idx */
 static const Step steps[NSTEP] = {
-    { 0, 0, 1, 0 }, { 0, 1, 3, 0 }, { 0, 2, 5, 0 }, { 0, 3, 7, 0 },
-    { 0, 4, 9, 1 }, { 0, 5, 11, 1 },
-    { 0, 6, 13, 2 }, { 0, 7, 16, 2 }, { 0, 8, 18, 2 },
-    { 0, 9, 20, 3 }, { 0, 10, 23, 3 }, { 0, 11, 25, 3 },
-    { 0, 12, 28, 4 }, { 0, 13, 30, 4 },
-    { 1, 0, 33, 5 }, { 1, 1, 35, 5 }, { 1, 2, 38, 5 }, { 1, 3, 40, 5 }, { 1, 4, 43, 5 }, { 1, 5, 45, 5 },
-    { 0, 14, 48, 6 }, { 0, 15, 51, 6 } };
-static const char *chap_name[7] = { "1 GEOMETRY", "2 PICTURE", "3 PURITY", "4 STATIC CONV.", "5 DYNAMIC CONV.", "6 FAULTS", "THE EXAM" };
+    { 0, 0, 1, 0 }, { 0, 1, 2, 0 }, { 0, 2, 4, 0 }, { 0, 3, 5, 0 },
+    { 0, 4, 7, 1 }, { 0, 5, 9, 1 },
+    { 0, 6, 11, 2 }, { 0, 7, 12, 2 }, { 0, 8, 14, 2 },
+    { 0, 9, 16, 3 }, { 0, 10, 17, 3 }, { 0, 11, 19, 3 },
+    { 0, 12, 21, 4 }, { 0, 13, 23, 4 },
+    { 1, 0, 25, 5 }, { 1, 1, 27, 5 }, { 1, 2, 28, 5 }, { 1, 3, 30, 5 }, { 1, 4, 32, 5 }, { 1, 5, 33, 5 },
+    { 1, 6, 35, 6 }, { 1, 7, 37, 6 }, { 1, 8, 39, 6 }, { 1, 9, 41, 6 },
+    { 0, 14, 43, 7 }, { 0, 15, 45, 7 }, { 1, 10, 47, 7 }, { 1, 11, 49, 7 }, { 1, 12, 52, 7 } };
+/* the principle each job stands on, played before it; -1: this job combines what came before */
+static const signed char step_mini[NSTEP] = { MG_SAW, MG_YOKE, MG_PIN, -1, MG_FOCUS, MG_CUT, MG_DEGAUSS, MG_SLOT, -1, MG_RING4, MG_RING6, -1, MG_STRIP, -1,
+    MG_SHORT, MG_SCREEN, MG_BUCKET, MG_RGB, MG_KICK, MG_HALVE, -1, -1, -1, MG_CATHODE, MG_ORDER, -1, -1, -1, -1 };
+#define NCHAP 8
+static const char *chap_name[NCHAP] = { "1 GEOMETRY", "2 PICTURE", "3 PURITY", "4 STATIC CONV.", "5 DYNAMIC CONV.", "6 THE CHASSIS", "7 HARD CASES", "THE EXAM" };
 static int step_open(int i) { return i == 0 || stars[i - 1] || stars[i] || auto_mode; }
 static const char *step_name(int i) { return steps[i].kind ? fault_name(steps[i].idx) : jobs[steps[i].idx].name; }
 static const char *step_line(int i, int n) { return steps[i].kind ? fault_line(steps[i].idx, n) : jobs[steps[i].idx].ticket[n]; }
@@ -669,6 +694,10 @@ static void mini_tv(int x, int y, int i)
         case 1: hline(x + 2, x + 29, y + 11, w); hline(x + 2, x + 29, y + 12, GRAY(14)); break;
         case 2: for (j = 0; j < 20; j++) { int o = SIN(j * 22) * 2 / 127; hline(x + 7 + o, x + 24 + o, y + 2 + j, GRAY(j > 7 && j < 13 ? 5 : 15)); } break;
         case 3: fill(x + 2, y + 2, 28, 20, rgbc(0, 200, 200)); break;
+        case 6: for (j = 0; j < 5; j++) hline(x + 2, x + 29, y + 3 + j, GRAY(j & 1 ? 20 : 12)); box(x + 5, y + 6, 22, 18, w); break;
+        case 7: case 8: fill(x + 8, y + 7, 16, 10, GRAY(8)); box(x + 7, y + 6, 18, 12, GRAY(12)); break;
+        case 9: fill(x + 2, y + 2, 28, 20, rgbc(0, 255, 0)); for (j = 0; j < 4; j++) line(x + 2, y + 6 + j * 5, x + 29, y + 3 + j * 5, rgbc(204, 255, 204)); break;
+        case 11: line(x + 4, y + 7, x + 27, y + 3, rgbc(255, 255, 0)); line(x + 4, y + 20, x + 27, y + 16, rgbc(255, 255, 0)); break;
         case 4: line(x + 14, y + 6, x + 18, y + 11, C_AMBER); line(x + 18, y + 11, x + 13, y + 13, C_AMBER); line(x + 13, y + 13, x + 17, y + 19, C_AMBER); break;
         default: text8(x + 12, y + 8, "?", GRAY(9)); break; }
     else if (f & (F_MAGNET | F_PUR)) { fill(x + 2, y + 2, 28, 20, rgbc(255, 0, 0)); if (f & F_PUR) dfill(x + 2, y + 2, 12, 20, 255, 120, 0, 200, 90, 60); if (f & F_MAGNET) disc(x + 23, y + 8, 6, rgbc(170, 0, 200)); }
@@ -709,17 +738,17 @@ static void board_draw(int cur)
     if (cur < 0) {                    /* the whole board once, every ticket hanging; after that only the chosen one is drawn */
         mixfill(0, 0, SW, SH, rgbc(153, 102, 51), rgbc(102, 51, 0));
         for (y = 8; y < SH; y += 16) for (i = 8; i < SW; i += 16) { fill(i, y, 3, 3, rgbc(40, 25, 15)); hline(i, i + 2, y + 3, rgbc(160, 120, 80)); }
-        for (i = 0; i < 7; i++) { y = 66 + i * 49; fill(11, y + 9, 126, 17, rgbc(40, 20, 12)); fill(9, y + 7, 126, 17, i == 6 ? rgbc(30, 60, 150) : i == 5 ? rgbc(30, 110, 60) : rgbc(170, 25, 35)); hline(9, 134, y + 7, rgbc(255, 160, 160)); text8(14, y + 12, chap_name[i], C_WHITE); }
+        for (i = 0; i < NCHAP; i++) { y = 62 + i * 43; fill(11, y + 9, 126, 17, rgbc(40, 20, 12)); fill(9, y + 7, 126, 17, i == 7 ? rgbc(30, 60, 150) : i >= 5 ? rgbc(30, 110, 60) : rgbc(170, 25, 35)); hline(9, 134, y + 7, rgbc(255, 160, 160)); text8(14, y + 12, chap_name[i], C_WHITE); }
         for (i = 0; i < NSTEP; i++) tot += stars[i];
         textbig(17, 11, "THE YEAR 1982", rgbc(40, 20, 10), 2); textbig(15, 9, "THE YEAR 1982", C_AMBER, 2);
         sprintf(t, "STARS %d OF %d", tot, NSTEP * 3); text(SW - 12 - (int)strlen(t) * 8, 8, t, C_WHITE);
         sprintf(t, "LEVEL: %s", diffname[diff]); text8(SW - 12 - (int)strlen(t) * 8, 27, t, C_BEIGE0 + 5);
-        for (i = 0; i < NSTEP; i++) { if (steps[i].chap != r) { r = steps[i].chap; c = 0; } ticket_card(i, 150 + c++ * 80, 62 + r * 49, 0); }
+        for (i = 0; i < NSTEP; i++) { if (steps[i].chap != r) { r = steps[i].chap; c = 0; } ticket_card(i, 150 + c++ * 80, 58 + r * 43, 0); }
         cache_bg(); return;
     }
     restore(0, 0, SW, SH);
     r = steps[cur].chap; for (c = 0, i = cur; i > 0 && steps[i - 1].chap == r; i--) c++;
-    ticket_card(cur, 150 + c * 80, 62 + r * 49, 1);
+    ticket_card(cur, 150 + c * 80, 58 + r * 43, 1);
     fill(10, 406, 620, 68, C_INK); bevel(10, 406, 620, 68, C_PANELH, C_BLACK);
     if (step_open(cur)) {
         sprintf(t, "WEEK %d   %s", steps[cur].week, step_name(cur)); text(20, 411, t, C_AMBER);
@@ -742,7 +771,7 @@ static void interlude(int id, const char *a, const char *b)
 static void career(void)
 {
     int cur = 0, k, i, st, r, c, tot; char t[80];
-    for (i = 0; i < NSTEP; i++) if (stars[i]) cur = i + 1 < NSTEP ? i + 1 : i;
+    while (cur + 1 < NSTEP && stars[cur]) cur++;
     snd_song(SONG_SHOP);
     interlude(SCN_SHOP, "1982. ED'S SHOP, AFTER DARK.", stars[0] ? "The kettle is on. There are tickets on the board." : "You start tonight. Ed says the first one is easy. Ed always says that.");
     board_draw(-1);
@@ -755,14 +784,14 @@ static void career(void)
         if (k == K_UP || k == K_DOWN) {          /* same place in the row above or below, or its last ticket */
             r = steps[cur].chap; for (c = 0, i = cur; i > 0 && steps[i - 1].chap == r; i--) c++;
             r += k == K_UP ? -1 : 1;
-            if (r >= 0 && r < 7) { for (i = 0; steps[i].chap != r; i++) ; while (c > 0 && i + 1 < NSTEP && steps[i + 1].chap == r) { i++; c--; } cur = i; snd_sfx(SFX_TICK); }
+            if (r >= 0 && r < NCHAP) { for (i = 0; steps[i].chap != r; i++) ; while (c > 0 && i + 1 < NSTEP && steps[i + 1].chap == r) { i++; c--; } cur = i; snd_sfx(SFX_TICK); }
         }
         if (k == K_F12) vid_shot("BOARD.BMP");
         if (k == K_ENTER) {
             if (!step_open(cur)) { snd_sfx(SFX_BUZZ); continue; }
             snd_sfx(SFX_CLICK);
             if (story_before(cur, steps[cur].week, step_name(cur))) {
-                if (steps[cur].chap < 6 && (cur == 0 || steps[cur].chap != steps[cur - 1].chap) && !stars[cur]) manual_page(steps[cur].chap);
+                if (step_mini[cur] >= 0 && !stars[cur]) mini_play(step_mini[cur]);
                 if (steps[cur].kind) { snd_song(SONG_FAULT); st = fault_job(steps[cur].idx, diff); }
                 else { sprintf(t, "%d. %s", cur + 1, step_name(cur)); memset(told, 0, sizeof told);
                     if (cur == 2) told[CT_HS] = 1; if (cur == 3) told[CT_VS] = told[CT_VC] = -1; if (cur == 4) told[CT_BRIGHT] = -1; if (cur == 5) told[CT_BRIGHT] = 1;
@@ -799,6 +828,16 @@ static void setup(void)
     }
     save();
 }
+static void handbook_menu(void)
+{
+    static const char *it[4] = { "READ THE HANDBOOK", "ED'S NOTES, SIX PAGES", "THE SMALL GAMES", "BACK" }; int s = 0, i;
+    for (;;) {
+        menu_bg(); cache_bg(); pal_apply(64, 7);
+        s = menu("HANDBOOK", it, 4, s, "What it all rests on: to read, or to play with.");
+        if (s < 0 || s == 3) return;
+        if (s == 0) handbook_view(); else if (s == 1) for (i = 0; i < 6; i++) manual_page(i); else mini_menu();
+    }
+}
 void game_main(void)
 {
     static const char *items[7] = { "THE YEAR 1982", "THE OPEN SHOP", "FREE BENCH", "TEST PATTERNS FOR YOUR MONITOR", "HANDBOOK", "SETUP", "EXIT TO DOS" };
@@ -821,7 +860,7 @@ void game_main(void)
         else if (s == 1) { snd_song(SONG_SHOP); interlude(SCN_COUNTER, "THE SHOP IS YOURS.", "Turn the sign round. Somebody is already at the door."); open_shop(diff); save(); }
         else if (s == 2) freebench();
         else if (s == 3) testpatterns();
-        else if (s == 4) handbook_view();
+        else if (s == 4) handbook_menu();
     }
     end_scene();
     pal_fade(64, 0);

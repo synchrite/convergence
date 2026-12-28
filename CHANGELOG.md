@@ -614,3 +614,22 @@ fix problems later.
 - Speed in the program: the crosshatch works out its corners once and draws a
   converged grid in one pass; the text under the picture is redrawn only when
   it changes.
+
+## 2026-12-28: repairs on the parts, small games, harder cases
+
+- Asked for: repairs on the components, a layout like a real set, less dry
+  teaching, and later missions that combine faults and adjustments.
+- New `chassis.c` replaces `faults.c`: a main board, its solder side, a neck
+  board and the tube, with the live picture in a mirror. Parts are looked at,
+  measured, unsoldered, chosen from the drawer, fitted and soldered; presets are
+  turned on the board. What is known about the layout, and what is not, is in
+  `docs/CAMPAIGN.md`.
+- Thirteen sets instead of eight. Five have several causes, up to four bad parts
+  and six settings.
+- New `mini.c`: eighteen short games, one principle each, before the jobs in
+  place of the manual pages. The pages are still in the Handbook menu.
+- The year has 29 tickets instead of 22, with seven new customer scenes. Saves
+  from the version before are carried over.
+- The alignment bench shows a small picture of the part under your hand.
+- Speed of the chassis screen at 26800 cycles: 55 ms a key press, 666 ms for the
+  first drawing of the board. At the page's setting: 21 and 227 ms.

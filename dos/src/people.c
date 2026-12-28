@@ -438,7 +438,7 @@ static void cat_portrait(int blink, int x, int y)
 /* ---------------- what they say ----------------
    in: the customer brings the set. ed: what to look for. out: the customer when it went very well. why: Ed, on why it worked. */
 typedef struct { u8 who, mood; const char *in[4], *ed[3], *out[2], *why[3]; } Tale;
-#define NTALE 22
+#define NTALE 29
 static const Tale tale[NTALE] = {
  { NELL, 1, { "It is the portable from the nurses' station.", "The picture has wandered off to one side, and half of", "every name has gone with it. I have been calling people", "Mr Son and Mrs Ham." },
    { "Nothing is broken. The picture is all there, only not in the middle.", "Put up the crosshatch and compare the margins, left and right.", 0 },
@@ -520,6 +520,22 @@ static const Tale tale[NTALE] = {
    { "A set that answers to a slap nearly always has a bad joint. Look for a", "fine ring in the solder round a heavy part. Then measure: where does the", "signal stop?" },
    { "It came on the moment I looked at it.", "We need never argue again." },
    { "Heavy parts get hot and swell, cool and shrink, every evening for years.", "In the end the solder cracks in a ring round the leg. Melt it, add fresh", "solder, and it is good for another ten years." } },
+ { TAMSIN, 1, { "The set in the travel agents' cafe. The top of every head is", "folded over. The newsreader has two foreheads.", "People have stopped eating to look at it.", 0 },
+   { "Sixty times a second the beam has to fly from the bottom back to the top.", "It is arriving late, and the first lines land on top of each other. One", "capacitor gives it the push. It lives next to the hottest part up front." },
+   { "One forehead each. They are eating again.", "One of them has sent the soup back." },
+   { "Heat is what dries a capacitor, and that one sits beside a heat sink all", "its life. Fit the 105 degree kind and you will not see this set again.", 0 } },
+ { DEV, 1, { "It is from the school. The picture shrinks whenever", "something exciting happens. So do the pupils.", "Then it creeps back when it thinks nobody is looking.", 0 },
+   { "Small, dim and soft, all together. Do not chase three faults. Ask what", "all three have in common, and measure that first.", 0 },
+   { "It held still for a whole volcano.", "So did the pupils. That is a first." },
+   { "Everything in a set hangs on the B+. When several things go weak at once", "it is seldom several things. Fit the part, set the 120 volts, and watch", "the rest come back by themselves." } },
+ { STAN, 0, { "From the bus station. My cousin runs it. It has never been", "switched off. Not once, in eleven years. Until Tuesday.", "It was the switch that upset it, he thinks.", 0 },
+   { "Nothing in there is broken. It is all just old. More than one part has", "dried out, so mend one, look at the screen again, and let it tell you", "about the next. Adjust nothing until the parts are good." },
+   { "He has switched it on and thrown away the switch.", 0 },
+   { "The parts first, then the supply, then the shape. If you had set the", "height before you changed that capacitor, you would have set it twice.", 0 } },
+ { NELL, 1, { "It turned green. Not the picture. The ROOM.", "I could read the charts by it with the lights off.", "It is rather restful, but I do not think it is right.", 0 },
+   { "Not a colour missing this time: a colour that will not stop. The green gun", "is wide open. Remember which way a cathode works, and look at the neck", "board. When one part takes another with it, change both." },
+   { "The room has gone back to being beige.", "I had forgotten how beige it is." },
+   { "A cathode pulled down to nothing gives all it has. You mended two parts,", "then set the three cutoffs, because a new transistor is never quite the", "same as the old one. That last part is what people forget." } },
  { VOSS, 0, { "I bought it in a lot, with a tuba and some skis.", "It was cheap. I believe I now know why it was cheap.", "The tuba is fine, if you know anyone.", 0 },
    { "Several faults, and nobody to tell you the order.", "You know the order.", 0 },
    { "I shall have to charge more for it. I am almost sorry.", "The music teacher took the tuba. The street is not speaking to me." },
@@ -527,7 +543,19 @@ static const Tale tale[NTALE] = {
  { ED, 0, { "This one is ours. The set from the shop window.", "It fell off the van. I was driving the van.", "I would do it myself, but I would rather watch.", 0 },
    { "(Bias, the shop cat, looks at the set, and then at you.)", "(She goes to sleep on the one beside it, which is warmer.)", 0 },
    { "White lines, black blacks, and not one fringe.", "That set has been a little wrong since 1979. Not any more." },
-   { "Degauss, shape, focus, centre, edges. Every set you ever open is those", "five things in that order, and one screw you will never find.", 0 } }
+   { "Degauss, shape, focus, centre, edges. Every set you ever open is those", "five things in that order, and one screw you will never find.", 0 } },
+ { VOSS, 1, { "Another shop has fixed this twice. It lasts a week.", "They have stopped answering when I ring.", "I sold it as nearly new. It is, in a sense.", 0 },
+   { "The same part, twice. Then that part is the victim. Fit it, by all means,", "but do not switch on until you know what kills it. Look at its neighbour,", "the one that decides how hard it gets hit." },
+   { "Three weeks now, and not a word from it.", "I have put the price up. You taught me something." },
+   { "What failed is one question. Why it failed is another, and the second one", "is the trade. Anybody can change a transistor every Tuesday.", 0 } },
+ { PYM, 1, { "It fell off the counter. The cat did it.", "I am told that this is not covered.", "The cat has offered no comment.", 0 },
+   { "Nothing in there has worn out. It has been SHAKEN. So think what a knock", "can move: a joint, the yoke, the rings, the mask. Then put them back in", "the right order, or you will do it all twice." },
+   { "Level, clean, and with its blue back where it belongs.", "I have moved the counter. The cat is reviewing the matter." },
+   { "Joint, yoke, degauss, purity, rings. Each one is judged by looking through", "the one before it. You did not need me to say so. I noticed that.", 0 } },
+ { ED, 0, { "This one is mine. It has been under the stairs since 1974.", "It was the first set I ever gave up on.", "I would like to see it working before I go home.", 0 },
+   { "I am not going to tell you anything.", "The kettle is there. Take all night.", 0 },
+   { "Well. Look at that.", "Eight years. It was the RESISTOR." },
+   { "Four parts and seven adjustments. I changed that transistor three times", "in 1974 and never looked at the screen in between.", "Turn the sign round, would you? I think we are closed." } }
 };
 static const char *say2[NWHO] = { "Good work. I would put that in the window.", "Much better. Thank you, truly.", "Satisfactory. I do not say that often.", "Good lines. I can work with that.", "Splendid. The hall will be delighted.", "That is so much better.",
     "That will do me nicely.", "Lovely. In tune again.", "Clear skies. Thank you.", "Wonderful. I shall send you somewhere warm.", "That will hold. Good.", "I could sell that." };
@@ -719,7 +747,7 @@ void story_after(int step, int st)
 void year_end(int got, int max)
 {
     static const char *rank[4] = { "APPRENTICE, PAID IN FULL", "JOURNEYMAN", "TECHNICIAN", "MASTER TECHNICIAN" };
-    static const char *bye[4] = { "Twenty-two sets came in broken, and twenty-two went home.", "I am sixty-four and my back says seventy. The keys are on the hook.", "The shop is yours in the morning. Keep the kettle. Feed the cat.", 0 };
+    static const char *bye[4] = { "Twenty-nine sets came in broken, and twenty-nine went home.", "I am sixty-four and my back says seventy. The keys are on the hook.", "The shop is yours in the morning. Keep the kettle. Feed the cat.", 0 };
     int i, j, w, pc = max > 0 ? got * 100 / max : 0, r = pc >= 95 ? 3 : pc >= 75 ? 2 : pc >= 50 ? 1 : 0, k; u32 t0 = ms_now(), tw = 0; char t[80];
     unclip(); snd_song(SONG_TITLE);
     mix2(0, 0, SW, 210, C_BLACK, rgbc(0, 0, 51)); mix2(0, 210, SW, SH - 210, rgbc(51, 0, 51), C_BLACK);

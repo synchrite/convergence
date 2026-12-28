@@ -37,10 +37,11 @@ int main(int argc, char **argv)
     if (bench) {     /* time the drawing code: CONVERGE /BENCH > OUT.TXT */
         extern void game_bench(u32 *t);
         u32 t[13]; game_bench(t);
-        { extern void people_bench(u32 *t); extern void shop_bench(u32 *t); u32 v[6]; people_bench(v); shop_bench(v + 4);
+        { extern void people_bench(u32 *t); extern void shop_bench(u32 *t); extern void chassis_bench(u32 *t); u32 v[6], c[5]; people_bench(v); shop_bench(v + 4); chassis_bench(c);
           vid_done();
           printf("ms per frame: hatch %lu  dots %lu  red %lu  white %lu  pluge %lu  panel %lu  present(full) %lu  present(same) %lu  hatch in focus %lu\n", t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7], t[8]);
-          printf("portrait first %lu again %lu  counter %lu  picture %lu  open shop first %lu again %lu\n", v[0], v[1], v[2], v[3], v[4], v[5]); }
+          printf("portrait first %lu again %lu  counter %lu  picture %lu  open shop first %lu again %lu\n", v[0], v[1], v[2], v[3], v[4], v[5]);
+          printf("chassis: board %lu  picture %lu  redraw %lu  tick %lu  whole screen %lu\n", c[0], c[1], c[2], c[3], c[4]); }
         printf("behind the set %lu  microscope %lu  loupe %lu  job board %lu\n", t[9], t[10], t[11], t[12]);
         snd_done(); sys_done();
         return 0;

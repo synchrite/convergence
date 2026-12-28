@@ -380,9 +380,11 @@ static void fingers(int x0, int y0, int x1, int y1)       /* finger and thumb on
     caps(hx - 14, hy + 6, (x1 + hx) / 2, (y1 + hy) / 2 + 8, 7, SKIN); caps((x1 + hx) / 2, (y1 + hy) / 2 + 8, x1 + 5, y1 + 3, 6, SKIN);
     caps(x0 + 6, y0 - 3, x0 + 9, y0 - 5, 2, 250, 208, 186);
 }
+static int hand_x, hand_y;
+void cu_hand(int *x, int *y) { *x = hand_x; *y = hand_y; }
 static void halo(int x, int y, int rx, int ry)            /* amber light round the part being worked on */
 {
-    int i, j;
+    int i, j; hand_x = x; hand_y = y;
     for (j = -ry - 8; j <= ry + 8; j++) for (i = -rx - 8; i <= rx + 8; i++) {
         int d = isq((long)(i * i) * 4096 / (rx * rx) + (long)(j * j) * 4096 / (ry * ry)), k = 60 - iabs(d - 64) * 4;
         if (k > 0) addrgb(x + i, y + j, k * 4, k * 3, k / 2);

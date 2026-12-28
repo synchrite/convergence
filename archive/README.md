@@ -49,3 +49,10 @@ to work out the physics and to check the integer version in the DOS program
 ## slowmo-dos
 
 The slow-motion mode from the DOS program. Removed 2026-11-26 on the owner's decision. Its physics (integer Monte Carlo, yoke flight) and the redraw speed-ups it relied on are kept here.
+
+## faults-v1
+
+The first fault-finding part of the DOS game: a schematic board, a meter and a
+scope, and R to replace a part. Replaced on 2026-12-28 because the repair was
+only a matter of reading the meter. Its instruments and part drawings live on in
+`dos/src/chassis.c`. It is not built.

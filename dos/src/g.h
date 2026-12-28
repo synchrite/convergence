@@ -67,7 +67,7 @@ const char *cu_part(int control);              /* what is being touched, and wit
 void cu_loupe_draw(int fx, int fy);            /* a loupe on the glass at face position fx, fy: phosphor stripes, slots and beam landing, from val and ideal */
 void cu_phosphor(int fx, int fy);              /* full left area: the phosphor under a microscope at that place */
 
-/* faults.c: chapter 6, fault finding with meter and scope */
+/* chassis.c: repairs on the parts of a real layout */
 extern const int fault_count;
 const char *fault_name(int n);                 /* short name of the set, 24 characters at most */
 const char *fault_line(int n, int i);          /* i 0: what the customer says, 1 and 2: workshop notes; 74 characters at most */
@@ -85,6 +85,12 @@ void person_draw(int who, int mood, int x, int y);   /* a 128 x 160 portrait; mo
 int  story_before(int step, int week, const char *setname);   /* the counter scene when a set comes in. 1 = take it, 0 = back */
 void story_after(int step, int stars);               /* the customer collects the set */
 void year_end(int stars_got, int stars_max);         /* the end of the year */
+
+/* mini.c: short games before a job, one principle each */
+enum { MG_SAW, MG_YOKE, MG_PIN, MG_FOCUS, MG_CUT, MG_DEGAUSS, MG_SLOT, MG_RING4, MG_RING6, MG_STRIP, MG_BUCKET, MG_SCREEN, MG_RGB, MG_KICK, MG_HALVE, MG_SHORT, MG_CATHODE, MG_ORDER, NMINI };
+void mini_play(int id);
+void mini_menu(void);
+void cu_hand(int *x, int *y);          /* closeup.c: where the last cu_back_draw put the hand */
 
 /* scenes.c: pre-rendered pictures. Colours 0..215 are the picture's own palette while one is shown. */
 int  scene_load(int id);                       /* unpack picture id into back and leave the screen dark: draw, present, pal_fade(0, 64). 0 = ok, 1 = no such picture */

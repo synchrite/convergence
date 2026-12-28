@@ -15,8 +15,8 @@ game is a DOS program for a 486 (640x480, 256 colours, VESA).
 
 1. **A year in the shop**, from 1982: the spine. Weeks run in order, faults
    arrive in the order a trainee meets them.
-2. **Chapters** inside the year: each chapter is one skill, taught by a manual
-   page, practised on several sets, then checked by a mixed exam set.
+2. **Chapters** inside the year: each chapter is one skill, taught by short
+   games about its principles, practised on several sets, then checked by a mixed exam set.
 3. **Open shop** after the last chapter: sets arrive at random, you choose
    which to take and buy tools and parts with what you earn.
 
@@ -27,22 +27,43 @@ game is a DOS program for a 486 (640x480, 256 colours, VESA).
 | 3 Purity | 3 | Degauss, purity rings | Degauss first; judge on a red field; only sideways landing matters with stripes |
 | 4 Static convergence | 3 | 4-pole, 6-pole | Centre only; green fixed; red and blue together, then magenta on green |
 | 5 Dynamic convergence | 2 | Strips | Edges after centre; one strip at the nearest place |
-| 6 Faults | 6 | Meter and oscilloscope | Look, power, halve it; loads; safety and discharge |
-| The exam | 2 | Everything | The order of work |
+| 6 The chassis | 6 | One bad part each: look, measure, replace or resolder, then trim | Look, power, halve it; safety and discharge; polarity, ratings, mica washer |
+| 7 Hard cases | 4 | Faults that show as several symptoms, or several aged parts | B+ first; a victim may take a neighbour with it |
+| The exam | 5 | Several faults and the settings they knocked out | The order of work; find the cause, not only the victim |
 
 ## Where each part is
 
 | Part | Source | What it does |
 |---|---|---|
-| The year | `dos/src/game.c` | 22 tickets on a pegboard; each small screen shows the complaint, then colour bars once it is mended |
+| The year | `dos/src/game.c` | 29 tickets on a pegboard; each small screen shows the complaint, then colour bars once it is mended |
 | People | `dos/src/people.c` | Customers, Ed, and what they say before and after each step; the end of the year |
-| Service manual | `dos/src/shop.c` | Ed's page at the start of each chapter |
+| Small games | `dos/src/mini.c` | One principle each, about twenty seconds, before a job |
+| Service manual | `dos/src/shop.c` | Ed's six pages, now read from the Handbook menu |
 | Service bench | `dos/src/game.c`, `crt.c` | The alignment jobs. B goes behind the set, Z puts a loupe on the glass, X is the microscope |
 | Workbench close-up | `dos/src/closeup.c` | The set from behind with the right tool on the right part; the phosphor stripes and where the beams land |
-| Fault finding | `dos/src/faults.c` | Six sick sets, a meter, a scope, a service sheet |
+| The chassis | `dos/src/chassis.c` | Thirteen sets repaired on the parts of the board |
 | Open shop | `dos/src/openshop.c` | Days, customers, tools, takings, after the year |
 | Pictures | `dos/src/scenes.c`, `tools/render_scenes.py` | Ray-traced backgrounds with their own palettes |
 | Music | `dos/src/snd.c`, `tools/gen_song.py` | A song for the title, the bench, the shop and the faults |
+
+## The board: what is known and what is not
+
+The chassis is invented (its part numbers belong to no real set). Its
+arrangement follows open-frame colour monitors of about 1981. All positions are
+in the table `nd[]` in `dos/src/chassis.c`.
+
+| Placement | Basis |
+|---|---|
+| Output transistor bolted to the metal frame beside the flyback | Reported for the Electrohome G07 ([forum thread](https://forums.arcade-museum.com/threads/need-help-identifying-a-part-on-a-monitor-chassis.84628/) and related search results) |
+| B+ regulator transistor bolted to the other side of the frame | The same |
+| Width coil toward the front, in front of the flyback; brittle | The same |
+| B+ of about 120 V, set with a preset | Listed for the G07; other models of the period use 123 to 130 V ([list](https://www.arcadepartsandrepair.com/tech-help/monitor-b-settings/)) |
+| Red, green and blue drives and cutoffs on the neck board; focus on the flyback | General practice; not checked against a manual |
+| Everything else: vertical stage, filter, bridge and fuse, sync chip, presets along the rear edge | Plausible, **not confirmed**. Real models differ from each other here |
+
+The first three rows come from search results that quote service manuals and
+repair threads. The manuals themselves have not been read. Voltages, resistances
+and failure patterns are typical values, not those of one model.
 
 ## Checking it without DOS
 
@@ -50,3 +71,7 @@ game is a DOS program for a 486 (640x480, 256 colours, VESA).
 behind a thin layer with no hardware, runs a key script with the address
 sanitiser on, and saves screens as PNG. It checks screens and logic, not speed
 or sound. Speed is checked with `CONVERGE /BENCH` in a DOS emulator.
+
+`tools/host/t_solve.c` solves all thirteen chassis jobs by walking to each bad
+part with the arrow keys, and checks that every part can be reached from every
+other. `tools/host/t_mini.c` runs the small games.

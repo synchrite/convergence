@@ -40,7 +40,7 @@ emulator (section 3). An in-browser DOS emulator such as js-dos could host
 | Video | SVGA card with a VESA BIOS: 640x480, 256 colours |
 | Sound | Optional: AdLib or compatible (music), Sound Blaster (digitised effects). PC speaker otherwise |
 | DOS | MS-DOS 5 or later, PC DOS, DR-DOS or FreeDOS |
-| Disk | 150 KB for the program, plus a little for the save file and screenshots |
+| Disk | about 610 KB for the program, plus a little for the save file and screenshots |
 
 ### Installing
 
@@ -71,7 +71,7 @@ Switches: `/BANK`, `/NOSOUND`, `/NOSB`, `/NOADLIB`. Any other argument prints he
 
 ### Writing to disk: getting the file onto the PC
 
-`CONVERGE.EXE` is about 555 KB, so it fits on a 720 KB, 1.2 MB or 1.44 MB floppy.
+`CONVERGE.EXE` is about 610 KB, so it fits on a 720 KB, 1.2 MB or 1.44 MB floppy.
 
 **Floppy disk, from Windows.** Format a 1.44 MB (or 720 KB) disk as FAT and copy
 the file to it. A USB floppy drive works.
