@@ -1,17 +1,16 @@
 /* The chassis on the bench: repairs done on the parts themselves.
-   The invented Chargemaster chassis follows the arrangement of the open-frame colour monitors of about 1981, seen from
-   above with the tube at the top and you at the back: mains and rectifier at the rear left, the B+ regulator bolted to
-   the left side of the steel frame, the horizontal output transistor bolted to the right side next to the flyback, the
-   width coil in front of the flyback, the set-up controls along the rear edge where a hand can reach them, and the red,
-   green and blue drives on their own board on the neck. Positions are all in the table nd[] and nowhere else.
-   Every reading comes from volts_at() and ohms_at(), which look only at the state of the parts. */
+   The Chargemaster is invented, but its parts sit where the Electrohome G07 (1982) has them. The positions in nd[] were
+   measured from the component layout drawings in its service manual, 00-18025-05 (main board) and 00-18025-06 (19 inch
+   neck board), scaled to this screen; g07[] names the part each one stands for. Parts bolted to the frame are not on those
+   drawings: their height along the frame is a guess from the manual's photograph.
+   Every reading comes from volts_at() and the table, which look only at the state of the parts. */
 #include "g.h"
 
 enum { OK_, SHORT_, OPEN_, DRY_, JOINT_ };
 enum { K_CAN, K_RES, K_Q, K_TO3, K_BR, K_FUSE, K_XF, K_CHIP, K_FLY, K_COIL, K_CAP, K_POT, K_SOCK, K_ANODE };
-enum { P_F1, P_BR, P_C1, P_Q1, P_R2, P_BP, P_C3, P_IC1, P_Q3, P_T2, P_Q4, P_C8, P_T3, P_L1, P_C9, P_R12, P_C10, P_Q5, P_C12, P_C13,
+enum { P_F1, P_F2, P_BR, P_C1, P_Q1, P_R2, P_BP, P_C3, P_IC1, P_Q3, P_T2, P_Q4, P_C8, P_T3, P_L1, P_R12, P_C10, P_Q5, P_C12, P_C13,
        P_HH, P_VH, P_VS, P_VC, P_HC, P_FOC, P_AN,
-       P_SK, P_Q7, P_Q8, P_Q9, P_R7, P_R8, P_R9, P_KR, P_KG, P_KB, NN };
+       P_SK, P_C9, P_Q7, P_Q8, P_Q9, P_R7, P_R8, P_R9, P_KR, P_KG, P_KB, NN };
 #define FIRST_NB P_SK
 /* extra controls beside those of crt.c */
 enum { AX_BP = 100, AX_HH, AX_VH, AX_KR, AX_KG, AX_KB };
@@ -20,44 +19,48 @@ enum { W_RIP, W_SQ, W_BASE, W_FLY, W_FLD, W_FLDB, W_VR, W_VG, W_VB, W_AC };
 /* dc and pp: tenths of a volt in a good set at the part's working end. og, ob: tenths of the unit ou, good and bad, power off; -1 open.
    fit: the three parts Ed holds out; the first is right. */
 static const Node nd[NN] = {
- { 70, 300, 20, 9, K_FUSE, 2, 0, "F1", "mains fuse, 1.5 A", 1640, W_AC, 4600, 1, -1, "ohm", { "1.5 A 250 V", "10 A 250 V", "a bit of wire" } },
- { 126, 292, 15, 14, K_BR, 4, 0, "BR1", "bridge rectifier: mains into rough DC", 1600, W_RIP, 80, 5500, 0, "ohm", { "4 A 600 V", "4 A 50 V", "0.5 A 600 V" } },
- { 72, 236, 27, 27, K_CAN, 2, 0, "C1", "main filter capacitor, 470 uF 250 V", 1600, W_RIP, 80, 1, 140, "ohm ESR", { "470 uF 250 V", "470 uF 100 V", "10 uF 250 V" } },
- { 24, 152, 15, 25, K_TO3, 3, 0, "Q1", "B+ regulator transistor, bolted to the frame", 1200, W_RIP, 3, 5500, -1, "ohm", { "power type, 300 V", "small type, 300 V", "power type, 60 V" } },
- { 70, 176, 24, 9, K_RES, 2, 0, "R2", "shares the regulator's load, 250 ohm 25 W", 1200, W_RIP, 3, 2500, -1, "ohm", { "250 ohm 25 W", "250 ohm 1/4 W", "25 ohm 25 W" } },
- { 126, 200, 13, 13, K_POT, 3, AX_BP, "VR1", "B+ ADJUST. Turn it with the meter on B+", 1200, W_RIP, 3, 0, 0, "", { 0, 0, 0 } },
- { 126, 240, 15, 15, K_CAN, 2, 0, "C3", "B+ smoothing capacitor, 47 uF 160 V", 1200, W_RIP, 3, 4, 200, "ohm ESR", { "47 uF 160 V", "47 uF 25 V", "1 uF 160 V" } },
- { 226, 196, 34, 14, K_CHIP, 4, 0, "IC1", "sync, horizontal and vertical oscillators", 58, W_SQ, 110, 12, 0, "kohm", { "the same type", "one that fits", "another socket" } },
- { 296, 208, 13, 13, K_Q, 3, 0, "Q3", "horizontal driver transistor", 600, W_SQ, 1500, 5500, -1, "ohm", { "driver, 300 V", "driver, 30 V", "same, PNP" } },
- { 346, 212, 22, 20, K_XF, 4, 0, "T2", "horizontal driver transformer", -4, W_BASE, 60, 450, -1, "ohm", { "driver transformer", "audio transformer", "bell transformer" } },
- { 424, 178, 15, 25, K_TO3, 3, 0, "Q4", "horizontal output transistor, bolted to the frame", 1200, W_FLY, 9500, 5500, 0, "ohm", { "1500 V type", "400 V type", "same, PNP" } },
- { 376, 238, 15, 10, K_CAP, 2, 0, "C8", "tuning capacitor, 1600 V: sets the high voltage", 1200, W_FLY, 9500, -1, 0, "ohm", { "same value 1600 V", "same value 400 V", "half the value" } },
- { 372, 142, 34, 34, K_FLY, 4, 0, "T3", "flyback: makes 25,000 V and most other supplies", 1200, W_FLY, 9500, 18, 0, "ohm", { "the same type", "", "" } },
- { 372, 66, 17, 20, K_COIL, 2, CT_HS, "L1", "WIDTH COIL. The core is brittle: plastic tool only", 0, W_FLY, 9500, 6, -1, "ohm", { 0, 0, 0 } },
- { 318, 146, 13, 13, K_CAN, 2, 0, "C9", "200 V supply for the colour drives", 2000, W_RIP, 20, 5, 300, "ohm ESR", { "10 uF 250 V", "10 uF 50 V", "1 uF 250 V" } },
- { 270, 128, 22, 8, K_RES, 2, 0, "R12", "feeds the vertical output, 2.2 ohm fusible", 240, W_RIP, 5, 22, -1, "ohm", { "2.2 ohm fusible", "2.2 kilohm", "2.2 ohm wirewound" } },
- { 318, 104, 13, 13, K_CAN, 2, 0, "C10", "24 V supply for the vertical output, 1000 uF", 240, W_RIP, 5, 2, 180, "ohm ESR", { "1000 uF 35 V", "1000 uF 10 V", "10 uF 35 V" } },
- { 184, 84, 36, 24, K_Q, 3, 0, "Q5", "vertical output pair on their heat sink", 120, W_FLD, 460, 5500, 0, "ohm", { "a matched pair", "two odd ones", "one new, one old" } },
- { 250, 84, 13, 13, K_CAN, 2, 0, "C12", "vertical flyback boost, 100 uF 50 V", 230, W_FLDB, 200, 6, 380, "ohm ESR", { "100 uF 50 V 105 C", "100 uF 16 V", "4.7 uF 50 V" } },
- { 112, 92, 16, 16, K_CAN, 2, 0, "C13", "couples the vertical output to the yoke, 1000 uF", 120, W_FLD, 460, 2, 160, "ohm ESR", { "1000 uF 35 V", "1000 uF 6 V", "22 uF 35 V" } },
- { 184, 300, 13, 13, K_POT, 3, AX_HH, "VR2", "HORIZONTAL HOLD", 60, W_SQ, 40, 0, 0, "", { 0, 0, 0 } },
- { 222, 300, 13, 13, K_POT, 3, AX_VH, "VR3", "VERTICAL HOLD", 60, W_FLD, 40, 0, 0, "", { 0, 0, 0 } },
- { 260, 300, 13, 13, K_POT, 3, CT_VS, "VR4", "HEIGHT", 60, W_FLD, 40, 0, 0, "", { 0, 0, 0 } },
- { 298, 300, 13, 13, K_POT, 3, CT_VC, "VR5", "VERTICAL CENTRE", 0, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
- { 336, 300, 13, 13, K_POT, 3, CT_HC, "VR6", "HORIZONTAL CENTRE", 0, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
- { 412, 122, 12, 11, K_POT, 3, CT_FOCUS, "FOCUS", "FOCUS, on the flyback: several thousand volts", 0, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
- { 392, 92, 9, 9, K_ANODE, 0, 0, "ANODE", "the red lead to the tube: 25,000 V", 0, W_RIP, 0, 0, 0, "", { 0, 0, 0 } },
- /* the neck board, seen from behind */
- { 226, 176, 44, 44, K_SOCK, 8, 0, "SOCKET", "tube socket. Look down it: is the heater orange?", 63, W_FLY, 210, 15, 0, "ohm", { 0, 0, 0 } },
- { 90, 116, 24, 24, K_Q, 3, 0, "Q7", "red drive transistor", 1050, W_VR, 850, 5500, -1, "ohm", { "video type, 300 V", "video type, 40 V", "same, PNP" } },
- { 90, 186, 24, 24, K_Q, 3, 0, "Q8", "green drive transistor", 1050, W_VG, 850, 5500, 0, "ohm", { "video type, 300 V", "video type, 40 V", "same, PNP" } },
- { 90, 256, 24, 24, K_Q, 3, 0, "Q9", "blue drive transistor", 1050, W_VB, 850, 5500, 0, "ohm", { "video type, 300 V", "video type, 40 V", "same, PNP" } },
- { 354, 116, 30, 10, K_RES, 2, 0, "R7", "red load resistor, 12 kilohm 2 W", 2000, W_RIP, 20, 120, -1, "kohm", { "12 kilohm 2 W", "12 kilohm 1/8 W", "120 ohm 2 W" } },
- { 354, 176, 30, 10, K_RES, 2, 0, "R8", "green load resistor, 12 kilohm 2 W", 2000, W_RIP, 20, 120, -1, "kohm", { "12 kilohm 2 W", "12 kilohm 1/8 W", "120 ohm 2 W" } },
- { 354, 236, 30, 10, K_RES, 2, 0, "R9", "blue load resistor, 12 kilohm 2 W", 2000, W_RIP, 20, 120, -1, "kohm", { "12 kilohm 2 W", "12 kilohm 1/8 W", "120 ohm 2 W" } },
- { 170, 292, 16, 16, K_POT, 3, AX_KR, "VR7", "RED CUTOFF: where red just goes out", 60, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
- { 226, 292, 16, 16, K_POT, 3, AX_KG, "VR8", "GREEN CUTOFF: where green just goes out", 60, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
- { 282, 292, 16, 16, K_POT, 3, AX_KB, "VR9", "BLUE CUTOFF: where blue just goes out", 60, W_RIP, 2, 0, 0, "", { 0, 0, 0 } } };
+ { 101, 298, 20, 9, K_FUSE, 2, 0, "F1", "mains fuse, 3 A: before the rectifier", 1200, W_AC, 3400, 1, -1, "ohm", { "3 A 250 V", "15 A 250 V", "a bit of wire" } },
+ { 160, 204, 9, 20, K_FUSE, 2, 0, "F2", "supply fuse, 1.25 A: after the rectifier", 1600, W_RIP, 80, 1, -1, "ohm", { "1.25 A 250 V", "10 A 250 V", "a bit of wire" } },
+ { 78, 214, 15, 19, K_BR, 4, 0, "BR1", "bridge rectifier, four diodes: mains into rough DC", 1600, W_RIP, 80, 5500, 0, "ohm", { "power diodes, 600 V", "power diodes, 50 V", "small signal diodes" } },
+ { 122, 218, 27, 27, K_CAN, 2, 0, "C1", "main filter capacitor, 600 uF 200 V", 1600, W_RIP, 80, 1, 140, "ohm ESR", { "600 uF 200 V", "600 uF 63 V", "10 uF 200 V" } },
+ { 17, 258, 14, 25, K_TO3, 3, 0, "Q1", "B+ regulator transistor, bolted to the frame", 1200, W_RIP, 3, 5500, -1, "ohm", { "power type, 300 V", "small type, 300 V", "power type, 60 V" } },
+ { 17, 110, 11, 42, K_RES, 2, 0, "R2", "220 ohm 25 W on the frame, beside the regulator. B+ here", 1200, W_RIP, 3, 2200, -1, "ohm", { "220 ohm 25 W", "220 ohm 1/4 W", "22 ohm 25 W" } },
+ { 176, 274, 11, 11, K_POT, 3, AX_BP, "VR1", "B+ ADJUST. Turn it with the meter on B+", 1200, W_RIP, 3, 0, 0, "", { 0, 0, 0 } },
+ { 186, 198, 12, 12, K_CAN, 2, 0, "C3", "steadies the regulator, 10 uF 250 V", 1210, W_RIP, 3, 40, 300, "ohm ESR", { "10 uF 250 V", "10 uF 25 V", "0.1 uF 250 V" } },
+ { 242, 256, 13, 25, K_CHIP, 4, 0, "IC1", "sync, horizontal and vertical oscillators", 120, W_SQ, 110, 12, 0, "kohm", { "the same type", "one that fits", "another socket" } },
+ { 222, 94, 13, 13, K_Q, 3, 0, "Q3", "horizontal driver transistor", 600, W_SQ, 1500, 5500, -1, "ohm", { "driver, 300 V", "driver, 30 V", "same, PNP" } },
+ { 272, 52, 22, 20, K_XF, 4, 0, "T2", "horizontal driver transformer", -4, W_BASE, 60, 450, -1, "ohm", { "driver transformer", "audio transformer", "bell transformer" } },
+ { 430, 124, 14, 25, K_TO3, 3, 0, "Q4", "horizontal output transistor, bolted to the frame", 1200, W_FLY, 9500, 5500, 0, "ohm", { "1500 V type", "400 V type", "same, PNP" } },
+ { 384, 90, 16, 25, K_CAP, 2, 0, "C8", "tuning capacitors, five in parallel, 1500 V", 1200, W_FLY, 9500, -1, 0, "ohm", { "same value 1500 V", "same value 400 V", "half the value" } },
+ { 363, 217, 38, 38, K_FLY, 4, 0, "T3", "flyback: makes 25,000 V and most other supplies", 1200, W_FLY, 9500, 18, 0, "ohm", { "the same type", "", "" } },
+ { 346, 95, 15, 20, K_COIL, 2, CT_HS, "L1", "WIDTH COIL. The core is brittle: plastic tool only", 0, W_FLY, 9500, 6, -1, "ohm", { 0, 0, 0 } },
+ { 276, 122, 8, 23, K_RES, 2, 0, "R12", "feeds the vertical output from B+, 68 ohm fusible", 1180, W_RIP, 5, 680, -1, "ohm", { "68 ohm 2 W fusible", "68 kilohm 2 W", "68 ohm wirewound" } },
+ { 249, 112, 11, 11, K_CAN, 2, 0, "C10", "filter behind R12 for the vertical stage, 3.3 uF 160 V", 1180, W_RIP, 5, 60, 400, "ohm ESR", { "3.3 uF 160 V", "3.3 uF 25 V", "0.1 uF 160 V" } },
+ { 256, 188, 30, 19, K_Q, 3, 0, "Q5", "vertical output pair, each on its own heat sink", 600, W_FLD, 460, 5500, 0, "ohm", { "a matched pair", "two odd ones", "one new, one old" } },
+ { 240, 150, 10, 10, K_CAN, 2, 0, "C12", "lifts the vertical output, 4.7 uF 50 V", 1000, W_FLDB, 200, 50, 380, "ohm ESR", { "4.7 uF 50 V 105 C", "4.7 uF 10 V", "0.1 uF 50 V" } },
+ { 305, 283, 14, 14, K_CAN, 2, 0, "C13", "couples the vertical output to the yoke, 100 uF 160 V", 600, W_FLD, 460, 4, 160, "ohm ESR", { "100 uF 160 V", "100 uF 16 V", "2.2 uF 160 V" } },
+ { 264, 306, 11, 11, K_POT, 3, AX_HH, "VR4", "HORIZONTAL HOLD", 60, W_SQ, 40, 0, 0, "", { 0, 0, 0 } },
+ { 186, 306, 11, 11, K_POT, 3, AX_VH, "VR2", "VERTICAL HOLD", 60, W_FLD, 40, 0, 0, "", { 0, 0, 0 } },
+ { 234, 306, 11, 11, K_POT, 3, CT_VS, "VR3", "HEIGHT", 60, W_FLD, 40, 0, 0, "", { 0, 0, 0 } },
+ { 324, 306, 11, 11, K_POT, 3, CT_VC, "VR6", "VERTICAL CENTRE", 0, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
+ { 294, 306, 11, 11, K_POT, 3, CT_HC, "VR5", "HORIZONTAL CENTRE", 0, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
+ { 430, 216, 12, 11, K_POT, 3, CT_FOCUS, "FOCUS", "FOCUS, on the frame by the flyback: several thousand volts", 0, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
+ { 396, 168, 9, 9, K_ANODE, 0, 0, "ANODE", "the red lead to the tube: 25,000 V", 0, W_RIP, 0, 0, 0, "", { 0, 0, 0 } },
+ /* the neck board, from the component side */
+ { 239, 188, 44, 44, K_SOCK, 8, 0, "SOCKET", "tube socket. Look down it: is the heater orange?", 63, W_FLY, 210, 15, 0, "ohm", { 0, 0, 0 } },
+ { 299, 60, 14, 14, K_CAN, 2, 0, "C9", "180 V supply for the three drives, 10 uF 250 V", 1800, W_RIP, 20, 40, 300, "ohm ESR", { "10 uF 250 V", "10 uF 50 V", "0.1 uF 250 V" } },
+ { 98, 248, 24, 24, K_Q, 3, 0, "Q7", "red drive transistor", 1050, W_VR, 850, 5500, -1, "ohm", { "video type, 300 V", "video type, 40 V", "same, PNP" } },
+ { 98, 182, 24, 24, K_Q, 3, 0, "Q8", "green drive transistor", 1050, W_VG, 850, 5500, 0, "ohm", { "video type, 300 V", "video type, 40 V", "same, PNP" } },
+ { 98, 116, 24, 24, K_Q, 3, 0, "Q9", "blue drive transistor", 1050, W_VB, 850, 5500, 0, "ohm", { "video type, 300 V", "video type, 40 V", "same, PNP" } },
+ { 340, 240, 30, 10, K_RES, 2, 0, "R7", "red load resistor, 10 kilohm 2 W", 1800, W_RIP, 20, 100, -1, "kohm", { "10 kilohm 2 W", "10 kilohm 1/8 W", "100 ohm 2 W" } },
+ { 360, 132, 30, 10, K_RES, 2, 0, "R8", "green load resistor, 10 kilohm 2 W", 1800, W_RIP, 20, 100, -1, "kohm", { "10 kilohm 2 W", "10 kilohm 1/8 W", "100 ohm 2 W" } },
+ { 360, 98, 30, 10, K_RES, 2, 0, "R9", "blue load resistor, 10 kilohm 2 W", 1800, W_RIP, 20, 100, -1, "kohm", { "10 kilohm 2 W", "10 kilohm 1/8 W", "100 ohm 2 W" } },
+ { 122, 60, 15, 15, K_POT, 3, AX_KR, "VR7", "RED CUTOFF: where red just goes out", 60, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
+ { 178, 60, 15, 15, K_POT, 3, AX_KG, "VR8", "GREEN CUTOFF: where green just goes out", 60, W_RIP, 2, 0, 0, "", { 0, 0, 0 } },
+ { 234, 60, 15, 15, K_POT, 3, AX_KB, "VR9", "BLUE CUTOFF: where blue just goes out", 60, W_RIP, 2, 0, 0, "", { 0, 0, 0 } } };
+static const char *g07[NN] = { "F902", "F901", "D901 to D904", "C904", "X04, power regulator", "R01, 220 ohm 25 W", "R909", "C905", "IC501", "X501", "T501", "X01", "C512 to C514, C531, C532", "T502", "L503", "FR401", "C412", "X401 and X402",
+    "C408", "C411", "R504", "R422", "R408", "the V.CENT tabs", "the H.CENT tabs", "R11", "the EHT lead", "the tube socket", "C107", "X102", "X103", "X101", "R117", "R118", "R116", "R114", "R115", "R113" };
+#define VERT(p) ((p) == P_F2 || (p) == P_R2 || (p) == P_R12 || (p) == P_IC1)       /* standing the other way on the board */
 
 /* ---------------- the sets ---------------- */
 typedef struct { short p, st; } Bad;
@@ -66,12 +69,12 @@ typedef struct { const char *name, *line[3]; Bad bad[4]; Off off[6]; int mag; co
 static const Fault fl[] = {
  { "CHARGEMASTER C14", { "It went pop during the news. I assumed it was a protest.", "Dead. No light, no crackle from the tube. The fuse has blown.", "A fuse is the witness. Find what killed it." },
    { { P_BR, SHORT_ }, { P_F1, OPEN_ } }, { { 0, 0 } }, 0,
-   { "Look at the fuse F1, at the rear left where the mains comes in.", "Something behind it is shorted. Power off, meter across BR1, then Q4.", "BR1 conducts both ways. Take it out, fit a new one, stripe to stripe.", "Now a new fuse. Same value as the old one." },
+   { "There are two fuses. F1 is at the rear left, before the rectifier. F2 comes after it.", "F1 has gone and F2 has not. So the short lies between them: power off, meter across BR1.", "BR1 conducts both ways. Take it out, fit a new one, stripe to stripe.", "Now a new F1. Same value as the old one." },
    { "A diode in the bridge went short, so the mains was tied together through it.", "The fuse blew to stop the wiring catching fire. Change both, bridge first.", 0 } },
  { "CHARGEMASTER C19", { "It shows one bright line. My son has watched it for two days.", "One bright line: the vertical scan is dead, the horizontal is fine.", "Work quickly or turn it down: that line burns the phosphor." },
    { { P_R12, OPEN_ } }, { { CT_VS, 2 } }, 0,
-   { "The vertical part is at the front, round the pair of transistors on the small sink.", "Does it get its 24 V? Measure at C10, then on the other side of R12.", "R12 is scorched and open. Check Q5 is not shorted before you fit a new one.", "Fit R12, then trim the height at the rear edge." },
-   { "R12 is meant to burn out first. It fed the vertical output its 24 V.", "No feed, no vertical scan, and every line was drawn on top of the last.", 0 } },
+   { "The vertical part is mid-board: two transistors, each with its own heat sink.", "Does it get its supply? It comes from B+ through one small resistor, R12.", "R12 is scorched and open. Check Q5 is not shorted before you fit a new one.", "Fit R12, then trim the height at the rear edge." },
+   { "R12 is a fuse and a resistor in one, and it is meant to go first.", "With no supply there is no vertical scan: every line on top of the last.", 0 } },
  { "CHARGEMASTER C19 TAVERN", { "The picture wobbles like jelly. The regulars blame the beer.", "Wavy sides, two dark bars drifting up. Bars that follow the mains.", "Look at the biggest can on the board." },
    { { P_C1, DRY_ } }, { { AX_BP, -2 } }, 0,
    { "Two bars means the ripple of the bridge: 120 a second. The filter is C1.", "Look at C1. A flat top is good. A domed one has boiled.", "Discharge, take C1 out, and mind the stripe: that is minus.", "With a good filter, set B+ back to 120 volts at VR1." },
@@ -81,8 +84,8 @@ static const Fault fl[] = {
    { "TAB takes you to the neck board, where red, green and blue are side by side.", "Compare: measure Q7, then Q8. The green one shows you what good looks like.", "The transistor itself is fine. Turn the board over with F and look at its joints.", "Resolder the cracked one, then set the red cutoff until the grey is grey." },
    { "A ring had cracked round one leg of the red drive transistor.", "The neck board hangs on the tube, gets hot and gets pulled. Joints there go first.", 0 } },
  { "CHARGEMASTER C19 ARCADE", { "It ate a fuse. I gave it another. It ate that too. It has had nine.", "Dead, and the fuse has blown. Again.", "Do not feed it a tenth." },
-   { { P_Q4, SHORT_ }, { P_F1, OPEN_ } }, { { AX_BP, 2 } }, 0,
-   { "Power off. Something shorts the supply. It is nearly always one of two parts.", "Meter across BR1, then across Q4, on the right side of the frame.", "Q4 is shorted. Discharge the tube first: the flyback is right beside it.", "New Q4 with its washer and paste, a new fuse, then set B+ to 120 volts." },
+   { { P_Q4, SHORT_ }, { P_F2, OPEN_ } }, { { AX_BP, 2 } }, 0,
+   { "Which fuse? F1 is whole and F2 has gone. So the short comes AFTER F2.", "Nearly always the same part: meter across Q4, on the right side of the frame.", "Q4 is shorted. Discharge the tube first: the flyback is right beside it.", "New Q4 with its washer and paste, a new F2, then set B+ to 120 volts." },
    { "Q4 switches the whole supply over fifteen thousand times a second and takes a", "900 volt kick each time. When it gives up it goes short, and takes the fuse along.", 0 } },
  { "CHARGEMASTER C25 CONSOLE", { "Some days it works if I hit it. Today I hurt my hand.", "Dead, but the fuse is good. No glow, no high voltage.", "A set that answers to a slap has a bad joint." },
    { { P_T2, JOINT_ } }, { { CT_HC, 3 } }, 0,
@@ -94,7 +97,7 @@ static const Fault fl[] = {
    { "For the flight back to the top C12 lifts the supply to nearly double.", "Cooked by the heat sink beside it, it could not, and the top lines folded over.", 0 } },
  { "CHARGEMASTER C13 SCHOOL", { "The picture shrinks when anything exciting happens. So do the pupils.", "Small and dim. It swells and fades when the scene is bright.", "Everything is weak at once, so suspect what everything shares." },
    { { P_Q1, OPEN_ } }, { { AX_BP, -3 } }, 0,
-   { "Measure B+ at C3. It should be 120 volts.", "The rough supply at C1 is fine. The regulator between them is not.", "Q1, bolted to the left side of the frame. New washer, new paste.", "Then set B+ at VR1, with the meter telling you when." },
+   { "Measure B+ at R2, on the left of the frame. It should be 120 volts.", "The rough supply at C1 is fine. The regulator between them is not.", "Q1, bolted to the left side of the frame. New washer, new paste.", "Then set B+ at VR1, with the meter telling you when." },
    { "With Q1 open, all the current squeezed through R2 beside it. B+ sagged to 82 volts", "and moved with the picture. Low B+: small, dim and soft, all at once.", 0 } },
  /* the hard ones: more than one part, and the settings they knocked out */
  { "BUS STATION, 11 YEARS ON", { "It has never been switched off. Not once. Until Tuesday.", "Hum bars, a folded top, soft, off centre. Not broken, just old.", "Heat and time. Think which parts mind that most." },
@@ -106,15 +109,15 @@ static const Fault fl[] = {
    { "Green flat out means its cathode has been pulled to the floor.", "On the neck board, measure Q8 and compare it with Q7 and Q9.", "Q8 is shorted, and the load resistor R8 burnt trying to feed it.", "Fit both, then set the three cutoffs until the dark grey has no colour." },
    { "Shorted, Q8 held the green cathode near zero, and the green gun gave all it had.", "R8 cooked for it. After that the three guns no longer agree on black: set the cutoffs.", 0 } },
  { "TWICE BITTEN", { "Another shop has fixed this twice. It lasts about a week.", "Dead again. It has had a new fuse and output transistor, twice.", "Do not only ask what died. Ask what keeps killing it." },
-   { { P_Q4, SHORT_ }, { P_F1, OPEN_ }, { P_C8, OPEN_ } }, { { AX_BP, 6 }, { CT_HS, -4 }, { CT_HC, 3 } }, 0,
-   { "Q4 is shorted and the fuse is gone. You know that dance by now.", "But why every week? Look at C8, the tuning capacitor next to it.", "Half open, C8 lets the kick rise far too high, and Q4 cannot stand it.", "Fit all three. Then B+: someone turned it up. Back to 120, then width and centre." },
+   { { P_Q4, SHORT_ }, { P_F2, OPEN_ }, { P_C8, OPEN_ } }, { { AX_BP, 6 }, { CT_HS, -4 }, { CT_HC, 3 } }, 0,
+   { "Q4 is shorted and F2 is gone. You know that dance by now.", "But why every week? Look at C8, the five tuning capacitors near it.", "One of the five has split. Now the kick rises too high, and Q4 cannot stand it.", "Fit all three. Then B+: someone turned it up. Back to 120, then width and centre." },
    { "C8 sets how high the flyback pulse rises. With it failing, and B+ turned up to 132,", "every kick was over the limit. Q4 was the victim both times. So was the customer.", 0 } },
  { "IT FELL OFF THE COUNTER", { "The cat did it. I am told that is not covered.", "No blue, picture leaning, colour stains, and red has left home.", "Nothing is dead in here. It has been shaken." },
    { { P_Q9, JOINT_ } }, { { CT_TILT, 5 }, { CT_P4S, 5 }, { CT_PURS, 4 }, { AX_KB, 3 } }, 1,
    { "Blue first: neck board, turn it over, look for the cracked ring at Q9.", "Then level the picture at the yoke. TAB again takes you to the neck of the tube.", "Degauss with D, then purity, then the four-pole rings. In that order.", "And blue cutoff, back on the neck board." },
    { "A knock moves things: joints, the yoke, the rings. No part had failed at all.", "The order did the work. Colour before position would have sent you round twice.", 0 } },
  { "ED'S OWN SET", { "Under the stairs since 1974. It was the first one I ever gave up on.", "Dead. Beyond that, nobody knows.", "Not a wreck. Just everything you have learned, in one box." },
-   { { P_Q4, SHORT_ }, { P_F1, OPEN_ }, { P_R12, OPEN_ }, { P_Q7, JOINT_ } }, { { AX_BP, 4 }, { CT_VS, 4 }, { CT_TILT, -4 }, { CT_PURS, 4 }, { CT_P4S, 5 }, { AX_KR, 3 } }, 1,
+   { { P_Q4, SHORT_ }, { P_F2, OPEN_ }, { P_R12, OPEN_ }, { P_Q7, JOINT_ } }, { { AX_BP, 4 }, { CT_VS, 4 }, { CT_TILT, -4 }, { CT_PURS, 4 }, { CT_P4S, 5 }, { AX_KR, 3 } }, 1,
    { "Bring it to life first: what blew the fuse?", "Now it lights, look at the screen: one line. Then, once it opens up, one colour short.", "All the parts are in. B+ next, then height, then level the yoke.", "Degauss, purity, red cutoff, four-pole rings. Then let Ed look." },
    { "Four parts, seven adjustments, and not one guess. That is the trade.", 0, 0 } } };
 #define TURNS(p) (nd[p].kind == K_POT || nd[p].kind == K_COIL)      /* the width coil is control 0, so the number alone does not tell */
@@ -164,11 +167,6 @@ static void sink(int x, int y, int w, int h)                            /* finne
     box(x, y, w, h, GRAY(6));
 }
 static void small_q(int x, int y) { slab(x - 10, y - 6, 20, 13, 40, 40, 44); fill(x - 10, y - 9, 20, 3, GRAY(16)); hline(x - 10, x + 9, y - 9, GRAY(21)); disc(x, y - 7, 1, GRAY(4)); }
-static void chip(int x, int y, int w, int h)
-{
-    int i; for (i = 0; i < w - 4; i += 6) { fill(x - w / 2 + 3 + i, y - h / 2 - 4, 3, h + 8, GRAY(18)); }
-    slab(x - w / 2, y - h / 2, w, h, 38, 38, 42); disc(x - w / 2 + 4, y, 2, GRAY(2));
-}
 static void legend(int x, int y, const char *s) { text8(x + 1, y + 1, s, rgbc(51, 51, 0)); text8(x, y, s, GRAY(21)); }
 #define IX 452
 #define IY 196
@@ -236,7 +234,8 @@ static void say(const char *s, int c) { strncpy(msg, s, 259); msg[259] = 0; msgc
 static int nx(int p) { return flip ? 448 - nd[p].x : nd[p].x; }
 static int in_view(int p) { return view == 1 ? p >= FIRST_NB : view == 0 && p < FIRST_NB; }
 static int faulty(void) { int i; for (i = 0; i < NN; i++) if (st[i]) return 1; return 0; }
-static int live(void) { return power && !st[P_F1] && st[P_BR] != SHORT_ && st[P_Q4] != SHORT_; }
+static int raw_(void) { return power && !st[P_F1] && st[P_BR] != SHORT_; }        /* rough DC on the big capacitor */
+static int live(void) { return raw_() && !st[P_F2] && st[P_Q4] != SHORT_; }       /* and past the second fuse */
 static int runs(void) { return live() && !st[P_T2] && !st[P_Q3] && !st[P_Q4] && !st[P_IC1]; }
 static int bplus(void) { int v = st[P_Q1] ? 820 : 1200 + axe(AX_BP) * 20; if (st[P_C1]) v = v * 9 / 10; return v; }       /* tenths of a volt */
 typedef struct { int dc, w, pp; } Rd;
@@ -244,18 +243,20 @@ static void volts_at(int p, Rd *r)
 {
     int b = bplus(), L = live(), R = runs();
     r->dc = nd[p].dc; r->w = nd[p].w; r->pp = nd[p].pp;
-    if (!power || (!L && p != P_F1)) { r->dc = r->pp = 0; return; }
+    if (!power || (!L && p != P_F1 && p != P_BR && p != P_C1)) { r->dc = r->pp = 0; return; }
     if (p == P_F1) { if (st[P_F1]) r->dc = r->pp = 0; return; }
+    if (!raw_()) { r->dc = r->pp = 0; return; }
+    if (p == P_F2) return;
     if (p == P_BR || p == P_C1) { if (st[P_C1]) { r->dc = 1250; r->pp = 700; } else if (!R) r->dc = 1660; return; }
     if (p == P_Q1 || p == P_R2 || p == P_BP || p == P_C3) { r->dc = b; if (st[P_C1]) r->pp = 250; return; }
     if (p == P_IC1 || p == P_Q3) return;
     if (!R) { r->dc = p == P_Q4 || p == P_C8 || p == P_T3 ? b : 0; r->pp = 0; return; }
     if (p == P_Q4 || p == P_C8 || p == P_T3 || p == P_L1) { r->pp = 9500 * b / 1200; if (st[P_C8]) r->pp = r->pp * 13 / 10; return; }
-    if (p == P_C9 || (p >= P_R7 && p <= P_R9)) { r->dc = 2000 * b / 1200; return; }
-    if (p == P_C10) { r->dc = 240 * b / 1200; if (st[p]) r->pp = 90; return; }
-    if (p == P_R12) { r->dc = st[p] ? 0 : 240 * b / 1200; if (st[p]) r->pp = 0; return; }
+    if (p == P_C9 || (p >= P_R7 && p <= P_R9)) { r->dc = 1800 * b / 1200; return; }
+    if (p == P_C10) { r->dc = st[P_R12] ? 0 : 1180 * b / 1200; if (st[P_R12]) r->pp = 0; else if (st[p]) r->pp = 90; return; }
+    if (p == P_R12) { r->dc = st[p] ? 0 : 1180 * b / 1200; if (st[p]) r->pp = 0; return; }
     if (p == P_Q5 || p == P_C13 || p == P_C12) { if (st[P_R12] || st[P_Q5]) r->dc = r->pp = 0; else if (p == P_C12 && st[P_C12]) r->pp = 60; return; }
-    if (p >= P_Q7 && p <= P_Q9) { int q = p - P_Q7; if (st[p] == SHORT_ || st[P_R7 + q]) { r->dc = 5; r->pp = 0; } else if (st[p]) { r->dc = 1980; r->pp = 0; } }
+    if (p >= P_Q7 && p <= P_Q9) { int q = p - P_Q7; if (st[p] == SHORT_ || st[P_R7 + q]) { r->dc = 5; r->pp = 0; } else if (st[p]) { r->dc = 1780; r->pp = 0; } }
 }
 
 /* ---------------- the picture ---------------- */
@@ -308,14 +309,15 @@ static void pic_show(const u8 *src, int w, int h, int X, int Y, u32 now)
 }
 
 /* ---------------- the board, both sides ---------------- */
-static const u8 wire[][2] = { { P_F1, P_BR }, { P_BR, P_C1 }, { P_C1, P_R2 }, { P_R2, P_Q1 }, { P_R2, P_BP }, { P_BP, P_C3 }, { P_IC1, P_Q3 }, { P_Q3, P_T2 }, { P_T2, P_Q4 }, { P_Q4, P_C8 }, { P_Q4, P_T3 }, { P_T3, P_L1 }, { P_T3, P_C9 },
-    { P_T3, P_C10 }, { P_C10, P_R12 }, { P_R12, P_Q5 }, { P_R12, P_C12 }, { P_Q5, P_C13 }, { P_IC1, P_HH }, { P_IC1, P_VH }, { P_IC1, P_VS }, { P_VS, P_VC }, { P_HC, P_Q3 },
-    { P_SK, P_Q7 }, { P_SK, P_Q8 }, { P_SK, P_Q9 }, { P_SK, P_R7 }, { P_SK, P_R8 }, { P_SK, P_R9 }, { P_Q7, P_KR }, { P_Q8, P_KG }, { P_Q9, P_KB } };
+static const u8 wire[][2] = { { P_F1, P_BR }, { P_BR, P_C1 }, { P_C1, P_F2 }, { P_F2, P_C3 }, { P_C3, P_BP }, { P_C3, P_C10 }, { P_IC1, P_Q3 }, { P_Q3, P_T2 }, { P_T2, P_C8 }, { P_C8, P_T3 }, { P_L1, P_C8 }, { P_C10, P_R12 }, { P_R12, P_Q5 },
+    { P_C12, P_Q5 }, { P_Q5, P_C13 }, { P_IC1, P_VH }, { P_IC1, P_VS }, { P_IC1, P_HH }, { P_C13, P_HC }, { P_C13, P_VC },
+    { P_SK, P_Q7 }, { P_SK, P_Q8 }, { P_SK, P_Q9 }, { P_R7, P_SK }, { P_R8, P_SK }, { P_R9, P_C9 }, { P_Q9, P_KR }, { P_Q9, P_KG }, { P_Q9, P_KB } };
 static int leg(int p, int i, int *x, int *y)       /* where leg i comes through the board */
 {
     const Node *n = &nd[p]; int k = n->legs, r = n->rx < 16 ? n->rx - 3 : n->rx * 3 / 4;
     if (i >= k) return 0;
-    if (k == 2) { *x = nx(p) + (i ? r : -r); *y = n->y; }
+    if (VERT(p)) { *x = nx(p) + (k == 4 ? (i & 1 ? 10 : -10) : 0); *y = n->y + (k == 4 ? (i & 2 ? 16 : -16) : i ? n->ry - 4 : 4 - n->ry); }
+    else if (k == 2) { *x = nx(p) + (i ? r : -r); *y = n->y; }
     else if (k == 3) { *x = nx(p) + (i - 1) * r * 3 / 4; *y = n->y + (i == 1 ? -6 : 5); }
     else if (k == 4) { *x = nx(p) + (i & 1 ? r : -r) * 3 / 4; *y = n->y + (i & 2 ? 8 : -8); }
     else { *x = nx(p) + COS(i * 32) * 24 / 127; *y = n->y + SIN(i * 32) * 24 / 127; }
@@ -330,28 +332,50 @@ static void name_at(int p)
 {
     const Node *n = &nd[p]; int w = (int)strlen(n->tag) * 4, y = n->y + n->ry + 2;
     if (n->kind == K_ANODE || n->kind == K_SOCK) return;
-    if (p == P_FOC) { legend(n->x - 20, n->y - 21, "FOCUS"); return; }
-    if (p == P_Q1) { legend(44, 148, "Q1"); return; } if (p == P_Q4) { legend(388, 176, "Q4"); return; }
-    if (y > 318) y = n->y - n->ry - 10;
+    switch (p) {
+    case P_FOC: legend(406, 201, "FOCUS"); return; case P_Q1: legend(9, 224, "Q1"); return; case P_Q4: legend(422, 90, "Q4"); return; case P_BP: legend(139, 270, "VR1"); return;
+    case P_F2: legend(152, 176, "F2"); return; case P_BR: legend(64, 186, "BR1"); return; case P_C12: legend(204, 146, "C12"); return; case P_IC1: legend(258, 252, "IC1"); return; case P_C10: legend(238, 92, "C10"); return;
+    case P_C8: legend(376, 56, "C8"); return; case P_F1: legend(124, 294, "F1"); return; case P_C13: legend(324, 279, "C13"); return; case P_T3: legend(355, 259, "T3"); return; }
+    if (y > 322) y = n->y - n->ry - 10;
     legend(n->x - w, y, n->tag);
+}
+/* parts that stand the other way */
+static void vbody(int x, int y, int hw, int hh, int r, int g, int b)
+{
+    int i, j; for (j = -hh; j <= hh; j++) for (i = -hw; i <= hw; i++) { int l = 120 - iabs_(i + hw / 3) * 70 / hw; px(x + i + 2, y + j + 2, 30, 20, 12); px(x + i, y + j, r * l / 100, g * l / 100, b * l / 100); }
+}
+/* what else is on the real board: not to be worked on, only to be recognised */
+static void scenery(void)
+{
+    int i, j;
+    if (view) { vbody(104, 296, 14, 5, 90, 160, 200); vbody(164, 296, 14, 5, 90, 160, 200); text8(86, 306, "R DRIVE", GRAY(16)); text8(148, 306, "G DRIVE", GRAY(16)); vbody(366, 296, 12, 6, 90, 160, 200); text8(342, 306, "SCREEN", GRAY(16)); return; }
+    slab(46, 180, 15, 54, 214, 208, 190); slab(48, 246, 24, 20, 90, 96, 90); ball(60, 296, 16, 60, 60, 66, 40); ball(60, 296, 6, 24, 24, 26, 0);        /* surge resistor, degauss thermistor, mains choke */
+    slab(322, 130, 32, 38, 200, 160, 70); slab(330, 137, 16, 24, 90, 92, 100); for (i = 0; i < 24; i += 3) hline(331, 345, 138 + i, GRAY(9));                      /* side pin transformer */
+    can(330, 62, 10, 40, 64, 130); can(304, 74, 9, 40, 64, 130); slab(346, 34, 40, 11, 60, 90, 150);
+    for (j = 0; j < 3; j++) for (i = 0; i < 2; i++) { int x = 74 + j * 36, y = 126 + i * 24; slab(x - 5, y - 4, 10, 7, 44, 44, 48); resistor(x + 14, y + 4, 12, 200, 170, 120, 0x804010, 0xC02020, 0xE07020); }       /* video amplifiers, blue green red */
+    slab(92, 98, 40, 9, 226, 224, 214); for (i = 0; i < 6; i++) disc(97 + i * 6, 102, 1, GRAY(6));                                                                          /* the plug from the game */
+    vbody(430, 244, 9, 9, 60, 110, 190); ball(430, 244, 7, 210, 210, 200, 40); line(426, 244, 434, 244, C_BLACK);                                                                 /* the screen control */
+    for (i = 0; i < 3; i++) { static const u8 wc[3][3] = { { 230, 200, 40 }, { 40, 120, 230 }, { 230, 230, 230 } }; int c = rgbc(wc[i][0], wc[i][1], wc[i][2]); line(28, 246 + i * 8, 52, 272 + i * 4, c); line(416, 118 + i * 6, 398, 66 + i * 3, c); }        /* leads to the frame */
 }
 static void part_draw(int p)
 {
     const Node *n = &nd[p]; int x = n->x, y = n->y, i, bad = st[p];
     switch (n->kind) {
     case K_CAN: if (n->rx > 20) can(x, y, 24, 40, 64, 130); else can(x, y, n->rx - 2, p == P_C9 ? 120 : 40, p == P_C9 ? 60 : 64, p == P_C9 ? 40 : 130); if (bad == DRY_) { ball(x, y, n->rx / 2, 226, 214, 170, 90); disc(x + 2, y + 1, 2, rgbc(102, 51, 0)); } break;
-    case K_RES: { int col = p == P_R2 ? 0xC8C0B0 : p >= P_R7 ? 0x90A8C0 : 0x6EA0BE; if (bad) col = 0x50382A; resistor(x, y, n->rx * 3 / 2, col >> 16, (col >> 8) & 255, col & 255, p == P_R12 ? 0xC02020 : 0x804010, 0xC02020, p == P_R12 ? 0xC8A030 : 0xE07020); if (bad) for (i = 0; i < 26; i++) px(x - 14 + (i * 7) % 28, y - 3 + (i * 5) % 7, 24, 18, 14); } break;
-    case K_TO3: { int fx = p == P_Q1 ? 8 : 414; dfill(fx, y - 34, 26, 68, 150, 154, 164, 84, 88, 98); for (i = 0; i < 68; i += 6) hline(fx, fx + 25, y - 34 + i, GRAY(5)); disc(x, y - 18, 3, GRAY(4)); disc(x, y + 18, 3, GRAY(4)); for (i = -17; i <= 17; i++) hline(x - 11 + abs(i) / 3, x + 11 - abs(i) / 3, y + i, GRAY(14)); disc(x, y - 18, 2, GRAY(3)); disc(x, y + 18, 2, GRAY(3)); ball(x, y, 10, 168, 170, 176, 62); if (bad == SHORT_) { disc(x + 3, y - 2, 2, rgbc(102, 51, 0)); } } break;
-    case K_Q: if (p == P_Q5) { sink(x - 34, y - 22, 68, 44); slab(x - 24, y - 4, 20, 18, 44, 44, 48); slab(x + 4, y - 4, 20, 18, 44, 44, 48); } else if (p >= FIRST_NB) { sink(x - 22, y - 22, 44, 20); slab(x - 14, y - 6, 28, 24, 40, 40, 44); fill(x - 34, y - 14, 6, 30, p == P_Q7 ? rgbc(230, 40, 40) : p == P_Q8 ? rgbc(40, 210, 60) : rgbc(60, 110, 255)); if (bad == SHORT_) { disc(x + 4, y + 6, 4, rgbc(51, 0, 0)); disc(x + 4, y + 6, 2, C_BLACK); } } else small_q(x, y); break;
-    case K_BR: slab(x - 13, y - 13, 26, 26, 46, 46, 50); text8(x - 10, y - 9, "~", GRAY(20)); text8(x + 3, y - 9, "+", GRAY(20)); text8(x - 10, y + 3, "-", GRAY(20)); text8(x + 3, y + 3, "~", GRAY(20)); if (bad) disc(x + 1, y, 3, rgbc(102, 51, 0)); break;
-    case K_FUSE: { int j; slab(x - 20, y - 7, 40, 15, 60, 60, 66); for (j = -4; j <= 4; j++) for (i = -9; i <= 9; i++) { int v = 190 - j * j * 5; if (bad) v = v * (i > -5 && i < 5 ? 1 : 4) / 8; px(x + i, y + j, v, v, v); } fill(x - 17, y - 5, 8, 11, GRAY(18)); fill(x + 10, y - 5, 8, 11, GRAY(18)); if (!bad) hline(x - 9, x + 9, y, GRAY(5)); } break;
+    case K_RES: { int col = p == P_R2 ? 0xC8C0B0 : p >= P_R7 ? 0x90A8C0 : 0x6EA0BE; if (bad) col = 0x50382A; if (VERT(p)) { int hh = n->ry - 7, k; vline(x, y - n->ry + 1, y + n->ry - 1, GRAY(18)); vbody(x, y, p == P_R2 ? 8 : 5, hh, bad && p == P_R12 ? 70 : p == P_R2 ? 226 : 110, bad && p == P_R12 ? 48 : p == P_R2 ? 222 : 160, bad && p == P_R12 ? 36 : p == P_R2 ? 206 : 190); if (p == P_R12 && !bad) for (k = 0; k < 3; k++) fill(x - 5, y - 9 + k * 7, 11, 3, k == 0 ? rgbc(51, 51, 204) : k == 1 ? GRAY(13) : C_BLACK); if (p == P_R2) { text8(x - 4, y - 12, "2", C_BLACK); text8(x - 4, y - 3, "2", C_BLACK); text8(x - 4, y + 6, "0", C_BLACK); } break; }
+        resistor(x, y, n->rx * 3 / 2, col >> 16, (col >> 8) & 255, col & 255, p == P_R12 ? 0xC02020 : 0x804010, 0xC02020, p == P_R12 ? 0xC8A030 : 0xE07020); if (bad) for (i = 0; i < 26; i++) px(x - 14 + (i * 7) % 28, y - 3 + (i * 5) % 7, 24, 18, 14); } break;
+    case K_TO3: { int fx = p == P_Q1 ? 4 : 417; dfill(fx, y - 34, 26, 68, 150, 154, 164, 84, 88, 98); for (i = 0; i < 68; i += 6) hline(fx, fx + 25, y - 34 + i, GRAY(5)); disc(x, y - 18, 3, GRAY(4)); disc(x, y + 18, 3, GRAY(4)); for (i = -17; i <= 17; i++) hline(x - 11 + abs(i) / 3, x + 11 - abs(i) / 3, y + i, GRAY(14)); disc(x, y - 18, 2, GRAY(3)); disc(x, y + 18, 2, GRAY(3)); ball(x, y, 10, 168, 170, 176, 62); if (bad == SHORT_) { disc(x + 3, y - 2, 2, rgbc(102, 51, 0)); } } break;
+    case K_Q: if (p == P_Q5) { sink(x - 29, y - 18, 25, 34); sink(x + 4, y - 18, 25, 34); slab(x - 24, y - 6, 15, 15, 44, 44, 48); slab(x + 9, y - 6, 15, 15, 44, 44, 48); } else if (p >= FIRST_NB) { sink(x - 22, y - 22, 44, 20); slab(x - 14, y - 6, 28, 24, 40, 40, 44); fill(x - 34, y - 14, 6, 30, p == P_Q7 ? rgbc(230, 40, 40) : p == P_Q8 ? rgbc(40, 210, 60) : rgbc(60, 110, 255)); if (bad == SHORT_) { disc(x + 4, y + 6, 4, rgbc(51, 0, 0)); disc(x + 4, y + 6, 2, C_BLACK); } } else small_q(x, y); break;
+    case K_BR: { int j; for (j = 0; j < 4; j++) { int yy = y - 14 + j * 9 + (j > 1); hline(x - 13, x + 13, yy, GRAY(18)); slab(x - 7, yy - 3, 14, 6, bad ? 70 : 50, bad ? 40 : 50, bad ? 30 : 54); fill(x + (j < 2 ? 4 : -7), yy - 3, 3, 6, GRAY(19)); } if (bad) disc(x, y - 5, 2, rgbc(153, 51, 0)); } break;
+    case K_FUSE: { int j, vv = VERT(p); slab(x - (vv ? 7 : 20), y - (vv ? 19 : 7), vv ? 15 : 40, vv ? 38 : 15, 60, 60, 66); for (j = -4; j <= 4; j++) for (i = -9; i <= 9; i++) { int v = 190 - j * j * 5; if (bad) v = v * (i > -5 && i < 5 ? 1 : 4) / 8; if (vv) px(x + j, y + i, v, v, v); else px(x + i, y + j, v, v, v); }
+        if (vv) { fill(x - 5, y - 16, 11, 8, GRAY(18)); fill(x - 5, y + 9, 11, 8, GRAY(18)); if (!bad) vline(x, y - 9, y + 9, GRAY(5)); } else { fill(x - 17, y - 5, 8, 11, GRAY(18)); fill(x + 10, y - 5, 8, 11, GRAY(18)); if (!bad) hline(x - 9, x + 9, y, GRAY(5)); } } break;
     case K_XF: slab(x - 20, y - 18, 40, 36, 70, 72, 80); slab(x - 13, y - 12, 26, 24, 188, 150, 60); for (i = 0; i < 24; i += 3) hline(x - 12, x + 11, y - 11 + i, dith(i, 1, 130, 90, 30)); break;
-    case K_CHIP: chip(x, y, 60, 20); break;
-    case K_FLY: slab(x - 32, y - 32, 64, 64, 56, 56, 62); ball(x + 4, y + 4, 28, 40, 24, 12, 0); ball(x, y, 27, 150, 60, 34, 70); for (i = 0; i < 3; i++) circle(x, y, 22 - i * 5, dith(i, i, 110, 40, 22)); ball(x, y, 7, 74, 74, 80, 50); break;
+    case K_CHIP: slab(x - 9, y - 23, 18, 46, 44, 44, 48); for (i = 0; i < 8; i++) { fill(x - 12, y - 21 + i * 6, 3, 2, GRAY(18)); fill(x + 9, y - 21 + i * 6, 3, 2, GRAY(18)); } disc(x, y - 19, 2, GRAY(3)); break;
+    case K_FLY: ball(x + 4, y + 4, 38, 40, 24, 12, 0); ball(x, y, 37, 150, 60, 34, 70); for (i = 0; i < 4; i++) circle(x, y, 32 - i * 6, dith(i, i, 110, 40, 22)); slab(x - 34, y - 6, 26, 12, 70, 72, 80); ball(x, y, 9, 74, 74, 80, 50); break;
     case K_COIL: ball(x + 3, y + 3, 16, 44, 28, 14, 0); ball(x, y, 16, 232, 228, 214, 40); for (i = 0; i < 3; i++) circle(x, y, 13 - i * 2, rgbc(204, 102, 51)); ball(x, y, 6, 60, 60, 66, 40); line(x - 4, y, x + 4, y, GRAY(20)); break;
-    case K_CAP: slab(x - 13, y - 8, 26, 17, 150, 74, 30); if (bad) { line(x - 6, y - 7, x + 1, y + 7, C_BLACK); line(x - 5, y - 7, x + 2, y + 7, C_BLACK); } break;
+    case K_CAP: for (i = 0; i < 5; i++) slab(x - 14, y - 23 + i * 9, 28, 7, 150, 74, 30); if (bad) { line(x - 6, y - 5, x + 1, y + 2, C_BLACK); line(x - 5, y - 5, x + 2, y + 2, C_BLACK); line(x - 7, y - 4, x + 4, y - 2, C_BLACK); } break;
     case K_POT: pot(x, y, n->rx, ctl_get(n->ctl)); break;
-    case K_ANODE: { int j; for (j = -3; j <= 3; j++) { line(x - 14, y + 24 + j, x, y + j, j < 0 ? rgbc(255, 102, 102) : rgbc(204, 0, 0)); line(x, y + j, x + 30, 30 + j, j < 0 ? rgbc(255, 102, 102) : rgbc(204, 0, 0)); }  } break;
+    case K_ANODE: { int j; for (j = -3; j <= 3; j++) { line(x - 30, y + 42 + j, x, y + j, j < 0 ? rgbc(255, 102, 102) : rgbc(204, 0, 0)); line(x, y + j, x + 16, 30 + j, j < 0 ? rgbc(255, 102, 102) : rgbc(204, 0, 0)); }  } break;
     case K_SOCK: ball(x + 4, y + 4, 40, 24, 24, 26, 0); ball(x, y, 40, 200, 192, 170, 40); ball(x, y, 14, 60, 58, 54, 30); for (i = 0; i < 9; i++) disc(x + COS(i * 28 + 14) * 27 / 127, y + SIN(i * 28 + 14) * 27 / 127, 3, GRAY(4)); if (runs()) { ball(x, y, 7, 255, 150, 40, 90); } else ball(x, y, 7, 40, 30, 30, 20); break;
     }
 }
@@ -377,12 +401,11 @@ static void board_paint(void)
         for (j = -w; j <= w; j++) { t = flip ? rgbc(204, 102, 51) : 0; { int a = x0 < x1 ? x0 : x1, b = x0 < x1 ? x1 : x0, q; for (q = a; q <= b; q++) if (flip) pset(q, y0 + j, j == -w ? rgbc(255, 153, 102) : t); else if (green) px(q, y0 + j, 24, 62, 40); else px(q, y0 + j, 112, 76, 34);
             a = y0 < y1 ? y0 : y1; b = y0 < y1 ? y1 : y0; for (q = a; q <= b; q++) if (flip) pset(x1 + j, q, j == -w ? rgbc(255, 153, 102) : t); else if (green) px(x1 + j, q, 24, 62, 40); else px(x1 + j, q, 112, 76, 34); } }
     }
-    if (flip) { for (i = 0; i < NN; i++) if (in_view(i)) { int k; for (k = 0; leg(i, k, &x, &y); k++) joint(x, y, 5, st[i] == JOINT_ && k == 1); if (nd[i].kind != K_ANODE) legend(nx(i) - (int)strlen(nd[i].tag) * 4, nd[i].y + (nd[i].y > 280 ? -19 : 13), nd[i].tag); } legend(150, 316 + (green ? 0 : 4), "SOLDER SIDE: LEFT IS RIGHT"); }
+    if (flip) { for (i = 0; i < NN; i++) if (in_view(i)) { int k; for (k = 0; leg(i, k, &x, &y); k++) joint(x, y, 5, st[i] == JOINT_ && k == 1); if (i == P_R12) legend(nx(i) - 38, nd[i].y - 4, nd[i].tag); else if ((VERT(i) && i != P_R2) || i == P_BP) legend(nx(i) + 14, nd[i].y - 4, nd[i].tag); else if (nd[i].kind != K_ANODE) { int lx = nx(i) - (int)strlen(nd[i].tag) * 4; legend(lx < 2 ? 2 : lx, nd[i].y + (nd[i].y > 280 ? -19 : 13), nd[i].tag); } } legend(150, 316 + (green ? 0 : 4), "SOLDER SIDE: LEFT IS RIGHT"); }
     else {
-        for (i = 0; i < NN; i++) if (in_view(i)) part_draw(i);
+        scenery(); for (i = 0; i < NN; i++) if (in_view(i)) part_draw(i);
         for (i = 0; i < NN; i++) if (in_view(i)) name_at(i);
-        if (!green) { legend(170, 38, "TUBE THIS WAY"); for (i = 0; i < 6; i++) fill(180 + i * 9, 52, 5, 6, GRAY(17)); }
-        else { legend(52, 42, "NECK BOARD, FROM BEHIND"); }
+        if (!green) { legend(96, 44, "TUBE THIS WAY"); }
     }
 }
 static void cache_put(void) { int y; if (base) for (y = 24; y < 338; y++) memcpy(base + (u32)(y - 24) * 448, back + (u32)y * SW, 448); }
@@ -539,7 +562,7 @@ static void look(void)
         case K_FLY: ball(x, y + 70, 70, 150, 60, 34, 70); for (i = 0; i < 6; i++) circle(x, y + 70, 60 - i * 9, rgbc(102, 51, 0)); ball(x, y + 70, 16, 74, 74, 80, 50); s = "No cracks, no burnt spot, no smell of fish. This is the one part you never want to need."; break;
         case K_ANODE: ball(x, y + 70, 40, 180, 30, 30, 60); s = charged ? "The rubber cap goes to the tube. The tube is a glass capacitor, and it is still full. C empties it." : "Empty. It creeps back up by itself, so do it again if you go for lunch."; break;
         default: slab(x - 60, y + 20, 120, 90, 60, 60, 66); s = b == JOINT_ ? "It sits a little loose. Parts do not come loose. Joints do: F turns the board over." : "Nothing burnt, nothing cracked, nothing loose on this side."; }
-    wrap(76, 330, 60, 14, 3, s, C_WHITE); textc(320, 392, "ENTER", C_SEL); vid_vsync(); vid_present(); wait_enter();
+    wrap(76, 322, 60, 14, 3, s, C_WHITE); { char q[70]; sprintf(q, "On an Electrohome G07 this is %s.", g07[cur]); text8(320 - (int)strlen(q) * 4, 374, q, GRAY(14)); } textc(320, 392, "ENTER", C_SEL); vid_vsync(); vid_present(); wait_enter();
 }
 
 /* ---------------- hands on: the iron ---------------- */
@@ -605,7 +628,7 @@ static void swap_part(void)
     if (!n->fit[0]) { say("That is an adjustment, not a spare part. ENTER to turn it.", GRAY(18)); return; }
     if (cur == P_T3) { say("The flyback costs more than the set is worth, and nothing says it is bad. Leave it.", GRAY(18)); return; }
     if (!guard()) return;
-    if (n->kind == K_FUSE) { c = choose("A NEW FUSE", n->fit, 3, "F1 is marked 1.5 A 250 V. What do you put in?"); if (c < 0) return; if (c) { slips++; snd_sfx(SFX_BUZZ); say(c == 1 ? "\"Ten amps? Then the wiring is the fuse,\" says Ed, and takes it back." : "Ed says nothing. He puts the bit of wire in the bin, and looks at you until you pick another.", C_SEL); return; } st[cur] = OK_; cost += 45; mins += 2; snd_sfx(SFX_CLICK); say("A new fuse, the same value. If it blows, it is telling you something.", C_LEDG); fresh(); return; }
+    if (n->kind == K_FUSE) { sprintf(t, "%s is marked %s. What do you put in?", n->tag, n->fit[0]); c = choose("A NEW FUSE", n->fit, 3, t); if (c < 0) return; if (c) { slips++; snd_sfx(SFX_BUZZ); say(c == 1 ? "\"That many amps? Then the wiring is the fuse,\" says Ed, and takes it back." : "Ed says nothing. He puts the bit of wire in the bin, and looks at you until you pick another.", C_SEL); return; } st[cur] = OK_; cost += 45; mins += 2; snd_sfx(SFX_CLICK); say("A new fuse, the same value. If it blows, it is telling you something.", C_LEDG); fresh(); return; }
     sprintf(t, "TAKE OUT %s", n->tag); if (popups > 2 && k > 2) k = 2;
     if (!joints(k, 1, t)) { say("You leave it where it is.", GRAY(16)); return; }
     sprintf(t, "%s: FROM THE PARTS DRAWER", n->tag); 
@@ -627,17 +650,18 @@ static void solder(void)
 }
 static void mains(void)
 {
-    int i; power ^= 1; snd_sfx(SFX_THUNK); t_power = ms_now(); mins++; picdirty = 1; if (view == 1 || !st[P_F1]) fresh();
+    int i; power ^= 1; snd_sfx(SFX_THUNK); t_power = ms_now(); mins++; picdirty = 1; if (view == 1) fresh();
     if (!power) { say("Off. The rough supply drains by itself. The tube does not: C, before you touch anything near it.", GRAY(18)); return; }
     if (st[P_F1]) { say("Click. Nothing. No hum, no crackle.", C_WHITE); return; }
-    if (st[P_BR] == SHORT_ || st[P_Q4] == SHORT_) { st[P_F1] = OPEN_; slips++; for (i = 0; i < 3; i++) { fill(0, 24, SW, 314, C_WHITE); vid_present(); vid_vsync(); vid_vsync(); } snd_sfx(SFX_BUZZ); say("BANG. There goes the fuse. Whatever killed the last one is still in there.", C_LEDR); return; }
-    if (st[P_C8] && !st[P_Q4]) { st[P_Q4] = SHORT_; st[P_F1] = OPEN_; slips++; snd_sfx(SFX_BUZZ); charged = 1; say("It lives! For one second. Then BANG: the kick ran far over the limit and took the new Q4 with it. Look at what SETS that kick, beside it.", C_LEDR); return; }
+    if (st[P_F2] && st[P_BR] != SHORT_) { say("A faint hum, and that is all. Something is alive in there, but not much.", C_WHITE); return; }
+    if (st[P_BR] == SHORT_ || st[P_Q4] == SHORT_) { st[st[P_BR] == SHORT_ ? P_F1 : P_F2] = OPEN_; fresh(); slips++; for (i = 0; i < 3; i++) { fill(0, 24, SW, 314, C_WHITE); vid_present(); vid_vsync(); vid_vsync(); } snd_sfx(SFX_BUZZ); say("BANG. There goes the fuse. Whatever killed the last one is still in there.", C_LEDR); return; }
+    if (st[P_C8] && !st[P_Q4]) { st[P_Q4] = SHORT_; st[P_F2] = OPEN_; fresh(); slips++; snd_sfx(SFX_BUZZ); charged = 1; say("It lives! For one second. Then BANG: the kick ran far over the limit and took the new Q4 with it. Look at what SETS that kick, beside it.", C_LEDR); return; }
     if (runs()) { charged = 1; say(faulty() ? "It lights. Look at the screen before you touch anything: what does it tell you?" : all_ok() ? "It lives." : "It lives. Every part is good now. What is left is adjustment.", faulty() ? C_WHITE : C_LEDG); }
     else say("The fuse holds, but the tube stays dark. The supply is there. Something after it is not working.", C_WHITE);
 }
 static void turn(int c, int by)
 {
-    if (is_ax(c)) { int v = axv[AX_(c)] + by; if (v < -10 || v > 10) return; axv[AX_(c)] = v; if (!axe(c)) snd_sfx(SFX_OK); else snd_sfx(SFX_TICK); if (c == AX_BP && !tool) meas = P_C3; }
+    if (is_ax(c)) { int v = axv[AX_(c)] + by; if (v < -10 || v > 10) return; axv[AX_(c)] = v; if (!axe(c)) snd_sfx(SFX_OK); else snd_sfx(SFX_TICK); if (c == AX_BP && !tool) meas = P_R2; }
     else { int v = val[c] + by, was = ctl_ok(c); if (ctl[c].wrap) { int q = ctl[c].hi + 1; v = (v % q + q) % q; } if (v < ctl[c].lo || v > ctl[c].hi) return; val[c] = v; if (!was && ctl_ok(c)) snd_sfx(SFX_OK); else snd_sfx(SFX_TICK); }
     picdirty = 1;
     if (view < 2 && basekey == view * 2 && !flip) { int y, x0 = nd[cur].x - nd[cur].rx - 3, w = nd[cur].rx * 2 + 8; part_draw(cur); if (x0 + w > 448) w = 448 - x0; for (y = nd[cur].y - nd[cur].ry - 3; y < nd[cur].y + nd[cur].ry + 5; y++) if (y >= 24 && y < 338) memcpy(base + (u32)(y - 24) * 448 + x0, back + (u32)y * SW + x0, w); }     /* only the slot has moved */
@@ -646,7 +670,7 @@ static void hint(void)
 {
     int i = 0, f = 0; const Fault *q = &fl[fn];
     hints++; while (f < 4 && q->bad[f].st) { if (!st[q->bad[f].p]) i++; f++; }
-    if (!faulty()) { say(!axe(AX_BP) ? !shape_ok() ? "Size, centre, tilt and focus come next. The controls are along the rear edge, and the yoke is on the neck." : !colour_ok() ? "Now colour: degauss (D), purity on the red field, and the cutoffs on the neck board with PLUGE (F5)." : !beams_ok() ? "Convergence last: the four-pole rings, on the crosshatch." : "Everything is right. Switch it on and look." : "B+ first. VR1, with the meter on C3, until it reads 120.0 volts.", C_SEL); return; }
+    if (!faulty()) { say(!axe(AX_BP) ? !shape_ok() ? "Size, centre, tilt and focus come next. The controls are along the rear edge, and the yoke is on the neck." : !colour_ok() ? "Now colour: degauss (D), purity on the red field, and the cutoffs on the neck board with PLUGE (F5)." : !beams_ok() ? "Convergence last: the four-pole rings, on the crosshatch." : "Everything is right. Switch it on and look." : "B+ first. VR1, with the meter on R2, until it reads 120.0 volts.", C_SEL); return; }
     say(q->hint[hints > 3 ? 3 : hints - 1 < i ? (i < 3 ? i : 3) : hints - 1], C_SEL);
 }
 static int step_to(int from, int dx, int dy)
@@ -696,7 +720,7 @@ int fault_job(int n, int level)
         nk = cur;
         switch (k) {
         case K_LEFT: nk = step_to(cur, -1, 0); break; case K_RIGHT: nk = step_to(cur, 1, 0); break; case K_UP: nk = step_to(cur, 0, -1); break; case K_DOWN: nk = step_to(cur, 0, 1); break;
-        case K_ENTER: if (view == 2) break; if (TURNS(cur) && !flip) { hold = 1; snd_sfx(SFX_CLICK); say(nd[cur].ctl == AX_BP ? "The insulated trimmer is in the slot. Watch the meter: 120.0 volts." : cur == P_L1 ? "Plastic tool in the core. A steel one would change the coil while you look." : "The insulated trimmer is in the slot. SPACE shows you the whole screen while you turn.", C_WHITE); if (nd[cur].ctl == AX_BP) { meas = P_C3; tool = 0; } } else { look(); fresh(); } break;
+        case K_ENTER: if (view == 2) break; if (TURNS(cur) && !flip) { hold = 1; snd_sfx(SFX_CLICK); say(nd[cur].ctl == AX_BP ? "The insulated trimmer is in the slot. Watch the meter: 120.0 volts." : cur == P_L1 ? "Plastic tool in the core. A steel one would change the coil while you look." : "The insulated trimmer is in the slot. SPACE shows you the whole screen while you turn.", C_WHITE); if (nd[cur].ctl == AX_BP) { meas = P_R2; tool = 0; } } else { look(); fresh(); } break;
         case 'm': case 'M': if (view == 2) break; meas = cur; snd_sfx(SFX_CLICK); mins++; if (cur == P_AN) say("Twenty-five thousand volts? Not with that meter, and not with that arm.", C_LEDR); else say("", C_WHITE); break;
         case 'o': case 'O': tool ^= 1; if (view != 2) meas = cur; snd_sfx(SFX_CLICK); break;
         case 'p': case 'P': mains(); break;

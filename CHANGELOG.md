@@ -633,3 +633,14 @@ fix problems later.
 - The alignment bench shows a small picture of the part under your hand.
 - Speed of the chassis screen at 26800 cycles: 55 ms a key press, 666 ms for the
   first drawing of the board. At the page's setting: 21 and 227 ms.
+
+## 2026-12-29: the board redrawn from a real service manual
+
+- The chassis layout was a guess in many places. It now follows the component
+  layout drawings of the Electrohome G07 manual (1982); the close look at a part
+  names the real one.
+- Corrected with it: two fuses instead of one, so that the fuse that has blown
+  tells where to look; the vertical output fed from B+ through a 68 ohm fusible
+  resistor; five tuning capacitors in parallel; the regulator's 220 ohm resistor
+  on the frame; the order of the colours on the neck board; part values.
+- Differences that remain are listed in `docs/CAMPAIGN.md`.

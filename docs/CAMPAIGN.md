@@ -46,24 +46,47 @@ game is a DOS program for a 486 (640x480, 256 colours, VESA).
 | Pictures | `dos/src/scenes.c`, `tools/render_scenes.py` | Ray-traced backgrounds with their own palettes |
 | Music | `dos/src/snd.c`, `tools/gen_song.py` | A song for the title, the bench, the shop and the faults |
 
-## The board: what is known and what is not
+## The board: where the layout comes from
 
-The chassis is invented (its part numbers belong to no real set). Its
-arrangement follows open-frame colour monitors of about 1981. All positions are
-in the table `nd[]` in `dos/src/chassis.c`.
+The Chargemaster chassis is invented and has its own part numbers. Its parts sit
+where the Electrohome G07 has them. Source: *Service and Operation Manual, G07
+R.G.B. Colour Monitor, 13" and 19" versions*, May 1982
+([PDF](https://www.thegeekpub.com/wp-content/uploads/2023/02/Electrohome-G07-13in-and-19in-Service-Manual.pdf)):
+component layouts 00-18025-05 (main board) and 00-18025-06 (19 inch neck board),
+the 19 inch schematic, and the parts list. Looking closely at a part in the game
+names the G07 part it stands for. The table is `nd[]` in `dos/src/chassis.c`.
 
-| Placement | Basis |
-|---|---|
-| Output transistor bolted to the metal frame beside the flyback | Reported for the Electrohome G07 ([forum thread](https://forums.arcade-museum.com/threads/need-help-identifying-a-part-on-a-monitor-chassis.84628/) and related search results) |
-| B+ regulator transistor bolted to the other side of the frame | The same |
-| Width coil toward the front, in front of the flyback; brittle | The same |
-| B+ of about 120 V, set with a preset | Listed for the G07; other models of the period use 123 to 130 V ([list](https://www.arcadepartsandrepair.com/tech-help/monitor-b-settings/)) |
-| Red, green and blue drives and cutoffs on the neck board; focus on the flyback | General practice; not checked against a manual |
-| Everything else: vertical stage, filter, bridge and fuse, sync chip, presets along the rear edge | Plausible, **not confirmed**. Real models differ from each other here |
+| Game | G07 | Game | G07 |
+|---|---|---|---|
+| F1, F2 | F902 (3 A), F901 (1.25 A) | R12 | FR401, 68 ohm fusible |
+| BR1 | D901 to D904 | C10, C12, C13 | C412, C408, C411 |
+| C1 | C904, 600 uF 200 V | Q5 | X401 and X402 |
+| Q1, R2 | X04, R01 (220 ohm 25 W) | IC1 | IC501 |
+| VR1 | R909 (B+ 120 V) | VR2, VR3, VR4 | R422, R408, R504 |
+| Q3, T2, Q4 | X501, T501, X01 | Q9, Q8, Q7 | X101 blue, X103 green, X102 red |
+| C8 | C512 to C514, C531, C532 | R9, R8, R7 | R116, R118, R117 |
+| T3, L1 | T502, L503 | VR7, VR8, VR9 | R114, R115, R113 |
 
-The first three rows come from search results that quote service manuals and
-repair threads. The manuals themselves have not been read. Voltages, resistances
-and failure patterns are typical values, not those of one model.
+The symptoms and first checks were compared with the
+[G07 repair flowchart](https://www.thegeekpub.com/wp-content/uploads/2023/02/G07-Flowchart.pdf)
+(The Geek Pub): F901 blown and a shorted X01, F902 blown and shorted rectifiers,
+FR401 open and no vertical scan, T501 and dry joints when there is B+ but no
+horizontal output, the colour transistors on the neck board.
+
+Differences and open points:
+
+- Parts bolted to the frame (Q1, R2, Q4, focus) are not on the layout drawings.
+  Which side they are on follows the photograph and repair threads; how far
+  along the frame is a guess.
+- The solder side shows simplified tracks, not the real ones.
+- The G07 sets horizontal and vertical centring with three-position tabs. The
+  game uses presets there. V. linearity and the red and green drives are left
+  out of the jobs.
+- Resistances, waveforms and most voltages are typical values. From the manual:
+  B+ 120 V, 160 V on the main filter is from the flowchart, 180 V for the neck
+  board, part values as listed.
+- Edge convergence: the manual tilts the yoke and fixes it with three rubber
+  wedges. The game uses magnetic strips for the edges, a different technique.
 
 ## Checking it without DOS
 
