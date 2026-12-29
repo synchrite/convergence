@@ -1,5 +1,5 @@
 /* The workbench close-up: the set from behind with its back off, and the phosphor under a loupe or a microscope.
-   The slow parts are painted once into two buffers; a key press only redraws rings, tabs, tool and hand. */
+   The slow parts are painted once into two buffers; a key press only redraws rings, tabs and tool. */
 #include "g.h"
 
 #define AX 8
@@ -109,7 +109,7 @@ static void solid(int t1, int t0, int rx1, int ry1, int rx0, int ry0, int m, int
 }
 
 /* ---------------- small shaded things ---------------- */
-static void caps(int x0, int y0, int x1, int y1, int rad, int r, int g, int b)   /* a round bar: wire, finger, handle */
+static void caps(int x0, int y0, int x1, int y1, int rad, int r, int g, int b)   /* a round bar: wire, tool, handle */
 {
     int xa = (x0 < x1 ? x0 : x1) - rad, xb = (x0 > x1 ? x0 : x1) + rad, ya = (y0 < y1 ? y0 : y1) - rad, yb = (y0 > y1 ? y0 : y1) + rad;
     int dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, x, y, R2 = rad * rad + rad;
@@ -330,8 +330,7 @@ static void neckboard_paint(void)
     for (i = 0; i < 3; i++) { slab(cx - 30 + i * 22, cy - 52 - i * 2, 11, 12, 3, 44, 44, 50); caps(cx - 26 + i * 22, cy + 43 - i * 2, cx - 26 + i * 22, cy + 50 - i * 2, 3, 226, 196, 140); }
 }
 
-/* ---------------- hand and tools ---------------- */
-#define SKIN 226, 160, 118
+/* ---------------- tools ---------------- */
 /* The socket board never changes but sits over the rings, so it is painted once on a colour it does not use and kept. */
 #define NBX 270
 #define NBY 80
@@ -352,33 +351,13 @@ static void neckboard(void)
     if (!nb) { neckboard_paint(); return; }
     for (y = 0; y < NBH; y++) { const u8 *s = nb + (u32)y * NBW; u8 *d = back + (u32)(NBY + y) * SW + NBX; for (x = 0; x < NBW; x++) if (s[x] != C_SEL) d[x] = s[x]; }
 }
-static void arm(int x, int y, int x1, int y1)
+static void grip(int tx, int ty, int len, int turn, int hr, int hg, int hb, int hex)   /* the tool, standing in the part. No hand: it hid the work and never looked right */
 {
-    caps(x, y, x1, y1, 15, SKIN);
-    caps((x + x1 * 2) / 3, (y + y1 * 2) / 3, x1, y1, 20, 44, 78, 150);        /* the sleeve of a blue shop coat */
-}
-static void grip(int tx, int ty, int len, int turn, int hr, int hg, int hb, int hex)   /* a tool standing on tx, ty, held from above right */
-{
-    int dx = len * 5 / 16, i, hx = tx + dx * 5 / 8, hy = ty - len * 5 / 8, ex = tx + dx, ey = ty - len;
-    arm(hx + 26, hy + 6, hx + 92 > AX1 + 20 ? AX1 + 20 : hx + 92, hy + 42);
-    caps(hx + 18, hy + 6, hx + 24, hy - 12, 17, SKIN);
+    int dx = len * 5 / 16, i, hx = tx + dx / 2, hy = ty - len / 2, ex = tx + dx, ey = ty - len;
     caps(tx, ty, hx, hy, hex ? 3 : 2, hex ? 240 : 190, hex ? 240 : 196, hex ? 230 : 206);
-    caps(hx, hy + 6, ex, ey, 7, hr, hg, hb);
-    for (i = 0; i < 3; i++) { int o = ((i * 5 + turn * 2) % 15 + 15) % 15 - 7; line(hx + o, hy + 4, ex + o, ey + 2, rgbc(hr / 2, hg / 2, hb / 2)); }
-    for (i = 0; i < 4; i++) { int fx = hx + (ex - hx) * i / 4 + 1, fy = hy + 6 + (ey - hy) * i / 4; caps(fx - 9, fy + 2, fx + 18, fy - 1, 5, SKIN); caps(fx - 10, fy + 1, fx - 8, fy + 1, 2, 250, 208, 186); }
-    caps(hx + 22, hy + 14, hx - 2, hy + 14, 6, SKIN);
-}
-static void fingers(int x0, int y0, int x1, int y1)       /* finger and thumb on two places */
-{
-    int mx = (x0 + x1) / 2, my = (y0 + y1) / 2, hx, hy;
-    hx = clampi(mx + 62, AX + 40, AX1 - 18); hy = clampi(my + 40, AY + 50, AY1 - 30);
-    if (hx < 220) arm(hx, hy + 6, hx + 74, AY1 + 34);      /* from below, or it would hide the board */
-    else arm(hx, hy + 6, AX1 + 24, clampi(hy + 60, 0, AY1 + 30));
-    caps(hx - 6, hy + 2, hx + 8, hy + 14, 18, SKIN);
-    caps(hx - 8, hy + 16, hx - 26, hy + 24, 7, SKIN); caps(hx - 6, hy + 24, hx - 20, hy + 34, 6, SKIN);        /* fingers curled out of the way */
-    caps(hx - 8, hy - 8, (x0 + hx) / 2 + 4, (y0 + hy) / 2 - 18, 7, SKIN); caps((x0 + hx) / 2 + 4, (y0 + hy) / 2 - 18, x0 + 5, y0 - 1, 6, SKIN);
-    caps(hx - 14, hy + 6, (x1 + hx) / 2, (y1 + hy) / 2 + 8, 7, SKIN); caps((x1 + hx) / 2, (y1 + hy) / 2 + 8, x1 + 5, y1 + 3, 6, SKIN);
-    caps(x0 + 6, y0 - 3, x0 + 9, y0 - 5, 2, 250, 208, 186);
+    caps(hx - 1, hy + 3, hx + 1, hy - 3, 5, hr * 5 / 8, hg * 5 / 8, hb * 5 / 8);                                 /* collar */
+    caps(hx + 3, hy - 9, ex, ey, 9, hr, hg, hb);
+    for (i = 0; i < 4; i++) { int o = ((i * 4 + turn * 2) % 16 + 16) % 16 - 8; line(hx + 3 + o, hy - 8, ex + o, ey + 3, rgbc(hr / 2, hg / 2, hb / 2)); }      /* the ridges go round as it turns */
 }
 static int hand_x, hand_y;
 void cu_hand(int *x, int *y) { *x = hand_x; *y = hand_y; }
@@ -412,22 +391,20 @@ void cu_back_draw(int control, int turn)
     }
     knob(KNX, KNY, val[CT_FOCUS]);
     if (control == CT_HS) { coil(turn); halo(COILX, COILY - 16, 22, 28); grip(COILX, COILY - 34, 96, turn, 240, 236, 220, 1); }
-    else if (control == CT_FOCUS) { knob(KNX, KNY, turn); halo(KNX, KNY, 18, 18); fingers(KNX + 10, KNY - 6, KNX + 9, KNY + 8); }
+    else if (control == CT_FOCUS) { knob(KNX, KNY, turn); halo(KNX, KNY, 18, 18); }
     else if (control == CT_TILT) {
         halo(axx(208), axy(208) - 34, 18, 14);
         for (i = 0; i < 13; i++) { int a = -104 + i * 6, c = a + 6;
             caps(axx(128) + COS(a) * 70 / 127, axy(128) + SIN(a) * 98 / 127, axx(128) + COS(c) * 70 / 127, axy(128) + SIN(c) * 98 / 127, 2, 255, 214, 60); }
         for (i = 0; i < 9; i++) { int xa = axx(128) + COS(-26) * 70 / 127, ya = axy(128) + SIN(-26) * 98 / 127, xb = axx(128) + COS(-104) * 70 / 127, yb = axy(128) + SIN(-104) * 98 / 127; hline(xa - i, xa + i, ya + 8 - i, C_SEL); vline(xb - 8 + i, yb - i, yb + i, C_SEL); }
-        lip(1, 0, &x0, &y0); lip(3, 0, &x1, &y1); fingers(x0 - 4, y0 + yrot, x1 - 4, y1 + yrot);
     }
     else if (control >= CT_PURA && control <= CT_P6S) {
         int p = (control - CT_PURA) / 2;
         tab(p, -1, &x0, &y0, 14); tab(p, 1, &x1, &y1, 14);
-        if ((control - CT_PURA) & 1) { if (y0 > y1) { i = x0; x0 = x1; x1 = i; i = y0; y0 = y1; y1 = i; } fingers(x0, y0, x1, y1); }
-        else fingers(x1, y1 - 3, x1, y1 + 3);
+        halo(x0, y0, 9, 9); if (abs(x0 - x1) + abs(y0 - y1) > 10) halo(x1, y1, 9, 9);
     }
     else if (control >= CT_ST0 && control <= CT_ST7) {
-        i = control - CT_ST0; if (!turn) strip(i, 0, 14); lip(i, turn ? 22 : 34, &x0, &y0); halo(x0, y0, 16, 16); fingers(x0, y0 - 3, x0, y0 + 3);
+        i = control - CT_ST0; if (!turn) strip(i, 0, 14); lip(i, turn ? 22 : 34, &x0, &y0); halo(x0, y0, 16, 16);
     }
     else for (i = 0; i < NPOT; i++) if (potc[i] == control) { pot(i, turn); halo(POTX(i) + 2, POTY - 2, 20, 16); grip(POTX(i) + 2, POTY - 5, 100, turn, 220, 60, 40, 0); }
     unclip();

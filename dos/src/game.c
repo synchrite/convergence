@@ -322,7 +322,7 @@ static void hand_view(int x, int y)
         hand_ctl = sel;
     }
     for (j = 0; j < HH; j++) memcpy(back + (u32)(y + j) * SW + x, hand_ + j * HW, HW);
-    box(x - 1, y - 1, HW + 2, HH + 2, C_BLACK); text8(x, y - 11, "YOUR HAND (B)", GRAY(14));
+    box(x - 1, y - 1, HW + 2, HH + 2, C_BLACK); text8(x, y - 11, "WHAT YOU TURN (B)", GRAY(14));
 }
 static void draw_panel(void)
 {

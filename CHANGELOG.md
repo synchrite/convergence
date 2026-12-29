@@ -644,3 +644,6 @@ fix problems later.
   resistor; five tuning capacitors in parallel; the regulator's 220 ohm resistor
   on the frame; the order of the colours on the neck board; part values.
 - Differences that remain are listed in `docs/CAMPAIGN.md`.
+- The drawn hand behind the set is gone: it was ugly and covered the work. The
+  tool now stands in the part by itself, and an amber ring marks a part that is
+  turned with the fingers.
