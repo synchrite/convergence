@@ -647,3 +647,9 @@ fix problems later.
 - The drawn hand behind the set is gone: it was ugly and covered the work. The
   tool now stands in the part by itself, and an amber ring marks a part that is
   turned with the fingers.
+- New job, "The Loose Wedge" (week 23): a rubber wedge has dropped out and the
+  yoke is tilted back, up and down and then sideways. The picture errors follow
+  the K4900 and G07 manuals. Strips stay the normal cure for the edges. The year
+  has 30 tickets; saves are carried over.
+- `docs/CAMPAIGN.md` has a rule that jobs ask only for what can be done in the
+  field.

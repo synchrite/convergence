@@ -64,12 +64,12 @@ static void geo(int u, int v, int *px, int *py)
     *py = y + x * s / 1000 + e(CT_VC) * 48 + jitter_y;
 }
 /* convergence: offset of one gun (0 R, 1 G, 2 B) at a raster position, 1/16 pixel */
-static int r4x, r4y, r6x, r6y, sd[8];
+static int r4x, r4y, r6x, r6y, sd[8], wv, wh;
 static const signed char sdx[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, sdy[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
 static void conv_prep(void)
 {
     int i;
-    vec_res(CT_P4A, &r4x, &r4y); vec_res(CT_P6A, &r6x, &r6y);
+    vec_res(CT_P4A, &r4x, &r4y); vec_res(CT_P6A, &r6x, &r6y); wv = e(CT_WV); wh = e(CT_WH);
     for (i = 0; i < 8; i++) sd[i] = e(CT_ST0 + i);
 }
 static void conv(int c, int u, int v, int *dx, int *dy)
@@ -89,6 +89,10 @@ static void conv(int c, int u, int v, int *dx, int *dy)
         if (i & 1) k = k * 181 / 256;
         x += -sdy[i] * k; y += sdx[i] * k;              /* tangential */
     }
+    /* Yoke tilt, from the figures in the Wells-Gardner K4900 manual (8 and 9) and the G07 manual (9 and 10): up or down,
+       the red and blue lines cross like scissors; sideways, one of the two pictures is larger. Nothing moves in the centre. */
+    if (wv) { x -= sg * wv * v / 16; y += sg * wv * u / 16; }
+    if (wh) { x += sg * wh * u / 16; y += sg * wh * v / 16; }
     *dx = x; *dy = y;
 }
 static void pt(int c, int u, int v, int *x, int *y)
@@ -124,8 +128,8 @@ static void lineflat(int x0, int y0, int x1, int y1, int c) { if (y0 == y1) hlin
 /* All the corners of the grid are worked out once. When no gun is displaced anywhere, one white pass does for three. */
 typedef struct { short x, y; } P2;
 static P2 hv[13][19], hh[10][25], hc[49];
-static int agree(void) { int i; if (r4x || r4y || r6x || r6y) return 0; for (i = 0; i < 8; i++) if (sd[i]) return 0; return 1; }
-static int fixed_(void) { int i; for (i = 0; i < 8; i++) if (sd[i]) return 0; return 1; }       /* the same displacement everywhere */
+static int agree(void) { int i; if (wv || wh || r4x || r4y || r6x || r6y) return 0; for (i = 0; i < 8; i++) if (sd[i]) return 0; return 1; }
+static int fixed_(void) { int i; if (wv || wh) return 0; for (i = 0; i < 8; i++) if (sd[i]) return 0; return 1; }       /* the same displacement everywhere */
 static void run(int c, const P2 *p, int n, int u0, int v0, int du, int dv, int m, int white, int ox, int oy, int vary, int vert)
 {
     int i, x0, y0, x1, y1, dx = ox, dy = oy;

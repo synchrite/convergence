@@ -438,7 +438,7 @@ static void cat_portrait(int blink, int x, int y)
 /* ---------------- what they say ----------------
    in: the customer brings the set. ed: what to look for. out: the customer when it went very well. why: Ed, on why it worked. */
 typedef struct { u8 who, mood; const char *in[4], *ed[3], *out[2], *why[3]; } Tale;
-#define NTALE 29
+#define NTALE 30
 static const Tale tale[NTALE] = {
  { NELL, 1, { "It is the portable from the nurses' station.", "The picture has wandered off to one side, and half of", "every name has gone with it. I have been calling people", "Mr Son and Mrs Ham." },
    { "Nothing is broken. The picture is all there, only not in the middle.", "Put up the crosshatch and compare the margins, left and right.", 0 },
@@ -493,9 +493,13 @@ static const Tale tale[NTALE] = {
    { "Not a strand out of place.", "The bridge opens on Friday. I have been told to bring scissors." },
    { "A magnet's pull falls off quickly with distance. Most days that is a", "nuisance. Here it is the whole trick: the strip mends the near corner,", "and the rest of the picture never notices." } },
  { FRANCES, 1, { "The picture monitor from the studio. First live programme", "tonight. The presenter has a red ear and a blue ear, and", "something is wrong at the edge. We are on air in an hour.", 0 },
-   { "An hour is plenty. The centre first, with the four-pole. Only when the", "middle is white do you look at the edge and reach for a strip.", 0 },
+   { "An hour is plenty. The centre first, with the four-pole. Only when the", "middle is white do you look at the edge and reach for a strip.", "The wedges are tight, so nobody touches the yoke." },
    { "Two normal ears. On air in four minutes.", "Stay and watch. You have earned the chair." },
    { "Move the rings and every edge moves too, so a strip fitted early is fitted", "wrong. The centre, then the edges.", 0 } },
+ { WALTER, 1, { "We carried the chapel set down the stairs, and something", "rattled. I shook it to be sure. It rattled again.", "Now the edges are pink and green, all the way round.", 0 },
+   { "That rattle is a rubber wedge. Three of them hold the yoke at its angle on", "the glass, and one has come unstuck. This is the one time you tilt the yoke.", "When all three are tight, leave it alone and use a strip." },
+   { "Clean to the edges, and it no longer rattles.", "I shook it. I am sorry. I will not do that again." },
+   { "On a sound set the wedges are glued, and moving the yoke undoes the purity", "and the centre as well. So in somebody's front room it is always a strip.", "The yoke is for when the yoke has moved." } },
  { PYM, 1, { "My own set, from home. It went pop during the news.", "I assumed it was a protest. There has been nothing since,", "neither news nor protest.", 0 },
    { "A new kind of work. No more turning things: now you measure. Start where", "the electricity comes in. Fuses do not blow for fun, so find what killed", "this one before you fit another." },
    { "The news is back.", "I had forgotten how much of it there is." },
@@ -747,7 +751,7 @@ void story_after(int step, int st)
 void year_end(int got, int max)
 {
     static const char *rank[4] = { "APPRENTICE, PAID IN FULL", "JOURNEYMAN", "TECHNICIAN", "MASTER TECHNICIAN" };
-    static const char *bye[4] = { "Twenty-nine sets came in broken, and twenty-nine went home.", "I am sixty-four and my back says seventy. The keys are on the hook.", "The shop is yours in the morning. Keep the kettle. Feed the cat.", 0 };
+    static const char *bye[4] = { "Thirty sets came in broken, and thirty went home.", "I am sixty-four and my back says seventy. The keys are on the hook.", "The shop is yours in the morning. Keep the kettle. Feed the cat.", 0 };
     int i, j, w, pc = max > 0 ? got * 100 / max : 0, r = pc >= 95 ? 3 : pc >= 75 ? 2 : pc >= 50 ? 1 : 0, k; u32 t0 = ms_now(), tw = 0; char t[80];
     unclip(); snd_song(SONG_TITLE);
     mix2(0, 0, SW, 210, C_BLACK, rgbc(0, 0, 51)); mix2(0, 210, SW, SH - 210, rgbc(51, 0, 51), C_BLACK);

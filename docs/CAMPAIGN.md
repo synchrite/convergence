@@ -26,7 +26,7 @@ game is a DOS program for a 486 (640x480, 256 colours, VESA).
 | 2 Picture | 2 | Focus, black level | Focus at normal brightness; PLUGE |
 | 3 Purity | 3 | Degauss, purity rings | Degauss first; judge on a red field; only sideways landing matters with stripes |
 | 4 Static convergence | 3 | 4-pole, 6-pole | Centre only; green fixed; red and blue together, then magenta on green |
-| 5 Dynamic convergence | 2 | Strips | Edges after centre; one strip at the nearest place |
+| 5 Dynamic convergence | 3 | Strips; yoke and wedges once | Edges after centre; one strip at the nearest place; the yoke only if a wedge is loose |
 | 6 The chassis | 6 | One bad part each: look, measure, replace or resolder, then trim | Look, power, halve it; safety and discharge; polarity, ratings, mica washer |
 | 7 Hard cases | 4 | Faults that show as several symptoms, or several aged parts | B+ first; a victim may take a neighbour with it |
 | The exam | 5 | Several faults and the settings they knocked out | The order of work; find the cause, not only the victim |
@@ -35,7 +35,7 @@ game is a DOS program for a 486 (640x480, 256 colours, VESA).
 
 | Part | Source | What it does |
 |---|---|---|
-| The year | `dos/src/game.c` | 29 tickets on a pegboard; each small screen shows the complaint, then colour bars once it is mended |
+| The year | `dos/src/game.c` | 30 tickets on a pegboard; each small screen shows the complaint, then colour bars once it is mended |
 | People | `dos/src/people.c` | Customers, Ed, and what they say before and after each step; the end of the year |
 | Small games | `dos/src/mini.c` | One principle each, about twenty seconds, before a job |
 | Service manual | `dos/src/shop.c` | Ed's six pages, now read from the Handbook menu |
@@ -86,8 +86,26 @@ Differences and open points:
   B+ 120 V, 160 V on the main filter is from the flowchart, 180 V for the neck
   board, part values as listed.
 - Edge convergence: the manual tilts the yoke and fixes it with three rubber
-  wedges. The game uses magnetic strips for the edges, a different technique.
-  Owner's decision, 2026-12-29: keep the strips.
+  wedges. The game uses strips for this, except in one job (see below).
+
+## Rule: repairs as they can be done in the field
+
+Owner's direction, 2026-12-29. A job in the game asks only for what a technician
+can reasonably do at a bench or in a customer's home. Factory set-up steps are
+taught only where a real fault calls for them.
+
+- **Edges: strips are the normal cure.** On a sound set the wedges are glued, and
+  moving the yoke disturbs purity and the centre as well.
+- **The yoke is tilted in one job only**, "The Loose Wedge", where a wedge has
+  dropped out and the yoke has sagged. The effect on the picture follows figures
+  8 and 9 of the [Wells-Gardner K4900 manual](https://www.thegeekpub.com/wp-content/uploads/2023/02/Wells-Gardner-K4900-Service-Manual.pdf)
+  and 9 and 10 of the G07 manual: up or down makes red and blue cross, sideways
+  makes one picture larger than the other. The job is simplified: it does not
+  ask for purity and the centre to be checked again afterwards, which a
+  technician would do.
+- That strips are preferred in the field is general trade practice. The two
+  manuals describe wedges only and do not mention strips.
+- The flyback is never replaced: the game says it costs more than the set.
 
 ## Checking it without DOS
 

@@ -6,6 +6,7 @@
 enum { CT_HS, CT_VS, CT_HC, CT_VC, CT_TILT, CT_PIN, CT_TRAP,
        CT_FOCUS, CT_BRIGHT,
        CT_PURA, CT_PURS, CT_P4A, CT_P4S, CT_P6A, CT_P6S,
+       CT_WV, CT_WH,                      /* tilt of the yoke against the glass, held by rubber wedges: up and down, sideways */
        CT_ST0, CT_ST1, CT_ST2, CT_ST3, CT_ST4, CT_ST5, CT_ST6, CT_ST7, NCTL };
 enum { G_GEO, G_PIC, G_MAG, G_STRIP, NGRP };
 enum { PAT_HATCH, PAT_DOTS, PAT_RED, PAT_WHITE, PAT_PLUGE, NPAT };
@@ -36,7 +37,7 @@ void vec_res(int a, int *x, int *y); /* residual of a ring pair, 127 = one sprea
 
 /* text.c */
 typedef struct { const char *name; const char *ticket[3]; u32 faults; int par; int pat; } Job;
-#define NJOB 16
+#define NJOB 17
 extern const Job jobs[NJOB];
 extern const char *handbook[]; extern const int handbook_pages;
 extern const char *tp_name[]; extern const char *tp_help[][6]; extern const int tp_count;
@@ -56,6 +57,7 @@ extern const char *tp_name[]; extern const char *tp_help[][6]; extern const int 
 #define F_STRIP1 8192
 #define F_STRIP2 16384
 #define F_STRIP3 32768
+#define F_WEDGE 65536ul
 
 /* shop.c */
 int shop_scene(int week, const char *name, const char *cust, const char *note1, const char *note2, int par, const char *level);

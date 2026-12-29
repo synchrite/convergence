@@ -2,7 +2,7 @@
 #include "g.h"
 
 static int diff;                 /* 0 apprentice, 1 journeyman, 2 master */
-#define NSTEP 29                 /* steps of the year: alignment jobs and electronic faults, in order */
+#define NSTEP 30                 /* steps of the year: alignment jobs and electronic faults, in order */
 static u8 stars[NSTEP];
 static u8 *bgcache;
 static u32 faultmask;
@@ -13,18 +13,19 @@ static void save(void)
 {
     FILE *f = fopen("CONVERGE.SAV", "wb");
     if (!f) return;
-    fputc('C', f); fputc('4', f); fputc(diff, f); fputc(snd_music_on, f); fputc(snd_sfx_on, f);
+    fputc('C', f); fputc('5', f); fputc(diff, f); fputc(snd_music_on, f); fputc(snd_sfx_on, f);
     fwrite(stars, 1, NSTEP, f); openshop_save(f); fclose(f);
 }
 static void load(void)
 {
-    static const u8 old_step[10] = { 0, 1, 2, 4, 6, 7, 9, 10, 12, 25 };     /* where the ten jobs of the older game are now */
+    static const u8 old_step[10] = { 0, 1, 2, 4, 6, 7, 9, 10, 12, 26 };     /* where the ten jobs of the older game are now */
     u8 o[10]; int i, ver; FILE *f = fopen("CONVERGE.SAV", "rb");
     if (!f) return;
-    if (fgetc(f) == 'C' && ((ver = fgetc(f)) >= '1' && ver <= '4')) {
+    if (fgetc(f) == 'C' && ((ver = fgetc(f)) >= '1' && ver <= '5')) {
         diff = (fgetc(f) & 255) % 3; snd_music_on = fgetc(f) & 1; snd_sfx_on = fgetc(f) & 1;
-        if (ver == '4') { if (fread(stars, 1, NSTEP, f) == NSTEP) openshop_load(f); }
-        else if (ver == '3') { if (fread(stars, 1, 22, f) == 22) { stars[24] = stars[20]; stars[25] = stars[21]; stars[20] = stars[21] = 0; openshop_load(f); } }     /* the year of 22 tickets */
+        if (ver == '5') { if (fread(stars, 1, NSTEP, f) == NSTEP) openshop_load(f); }
+        else if (ver == '4') { if (fread(stars, 1, 29, f) == 29) { memmove(stars + 15, stars + 14, 15); stars[14] = 0; openshop_load(f); } }        /* before the job with the wedge */
+        else if (ver == '3') { if (fread(stars, 1, 22, f) == 22) { stars[26] = stars[21]; stars[25] = stars[20]; memmove(stars + 15, stars + 14, 6); stars[14] = stars[21] = 0; openshop_load(f); } }     /* the year of 22 tickets */
         else if (fread(o, 1, 10, f) == 10) for (i = 0; i < 10; i++) stars[old_step[i]] = o[i];
         for (i = 0; i < NSTEP; i++) if (stars[i] > 3) stars[i] = 3;
     }
@@ -175,7 +176,7 @@ int grp_used(int g)
     case G_GEO: return (faultmask & (F_HS | F_VS | F_HC | F_VC | F_TILT | F_PIN | F_TRAP)) != 0;
     case G_PIC: return (faultmask & (F_FOCUS | F_BRIGHT)) != 0;
     case G_MAG: return (faultmask & (F_MAGNET | F_PUR | F_P4 | F_P6)) != 0;
-    default: return (faultmask & (F_STRIP1 | F_STRIP2 | F_STRIP3)) != 0;
+    default: return (faultmask & (F_STRIP1 | F_STRIP2 | F_STRIP3 | F_WEDGE)) != 0;
     }
 }
 static int rsign(void) { return (rand() & 1) ? 1 : -1; }
@@ -194,6 +195,7 @@ static void setup_job(u32 m)
     if (m & F_PUR) { ideal[CT_PURA] = rand() % 24; ideal[CT_PURS] = 3 + rand() % 6; }
     if (m & F_P4) { ideal[CT_P4A] = rand() % 24; ideal[CT_P4S] = 3 + rand() % 6; }
     if (m & F_P6) { ideal[CT_P6A] = rand() % 24; ideal[CT_P6S] = 3 + rand() % 6; }
+    if (m & F_WEDGE) { ideal[CT_WV] = rsign() * (4 + rand() % 5); ideal[CT_WH] = rsign() * (3 + rand() % 5); }
     n = (m & F_STRIP3) ? 3 : (m & F_STRIP2) ? 2 : (m & F_STRIP1) ? 1 : 0;
     while (n > 0) { i = rand() % 8; if (!ideal[CT_ST0 + i]) { ideal[CT_ST0 + i] = rsign() * (1 + rand() % 3); n--; } }
     magnetized = (m & F_MAGNET) != 0;
@@ -218,6 +220,7 @@ static void build_list(void)
     if (m & F_PUR) { clist[ncl++] = CT_PURA; clist[ncl++] = CT_PURS; }
     if (m & F_P4) { clist[ncl++] = CT_P4A; clist[ncl++] = CT_P4S; }
     if (m & F_P6) { clist[ncl++] = CT_P6A; clist[ncl++] = CT_P6S; }
+    if (m & F_WEDGE) { clist[ncl++] = CT_WV; clist[ncl++] = CT_WH; }
     has_strips = (m & (F_STRIP1 | F_STRIP2 | F_STRIP3)) != 0;
     grp = (ncl || !has_strips) ? 0 : G_STRIP; sel = ncl ? clist[0] : CT_HS; strip_sel = 0;
 }
@@ -644,7 +647,7 @@ static int bench(const char *title, u32 mask, int partime, int startpat)
             static const char *back_line[NGRP] = { "Ed, at the door: \"The picture does not sit right yet. Look at the edges of the grid.\"",
                 "Ed, at the door: \"Soft, or the blacks are wrong. Try the PLUGE pattern, F5.\"",
                 "Ed, at the door: \"The colours are wrong in the middle. Red field, then crosshatch.\"",
-                "Ed, at the door: \"Fringes at the edge still. A strip, nearest the bad part.\"" };
+                "Ed, at the door: \"Fringes at the edge still. Look round the edges, not at the middle.\"" };
             for (g = NGRP - 1; g >= 0; g--) if (!grp_ok(g)) bad = g;
             if (confirm("Ship it to the customer?")) {
                 if (bad < 0) { on_air(); return report(s); }
@@ -663,12 +666,12 @@ static const Step steps[NSTEP] = {
     { 0, 4, 7, 1 }, { 0, 5, 9, 1 },
     { 0, 6, 11, 2 }, { 0, 7, 12, 2 }, { 0, 8, 14, 2 },
     { 0, 9, 16, 3 }, { 0, 10, 17, 3 }, { 0, 11, 19, 3 },
-    { 0, 12, 21, 4 }, { 0, 13, 23, 4 },
+    { 0, 12, 20, 4 }, { 0, 13, 22, 4 }, { 0, 16, 23, 4 },
     { 1, 0, 25, 5 }, { 1, 1, 27, 5 }, { 1, 2, 28, 5 }, { 1, 3, 30, 5 }, { 1, 4, 32, 5 }, { 1, 5, 33, 5 },
     { 1, 6, 35, 6 }, { 1, 7, 37, 6 }, { 1, 8, 39, 6 }, { 1, 9, 41, 6 },
     { 0, 14, 43, 7 }, { 0, 15, 45, 7 }, { 1, 10, 47, 7 }, { 1, 11, 49, 7 }, { 1, 12, 52, 7 } };
 /* the principle each job stands on, played before it; -1: this job combines what came before */
-static const signed char step_mini[NSTEP] = { MG_SAW, MG_YOKE, MG_PIN, -1, MG_FOCUS, MG_CUT, MG_DEGAUSS, MG_SLOT, -1, MG_RING4, MG_RING6, -1, MG_STRIP, -1,
+static const signed char step_mini[NSTEP] = { MG_SAW, MG_YOKE, MG_PIN, -1, MG_FOCUS, MG_CUT, MG_DEGAUSS, MG_SLOT, -1, MG_RING4, MG_RING6, -1, MG_STRIP, -1, -1,
     MG_SHORT, MG_SCREEN, MG_BUCKET, MG_RGB, MG_KICK, MG_HALVE, -1, -1, -1, MG_CATHODE, MG_ORDER, -1, -1, -1, -1 };
 #define NCHAP 8
 static const char *chap_name[NCHAP] = { "1 GEOMETRY", "2 PICTURE", "3 PURITY", "4 STATIC CONV.", "5 DYNAMIC CONV.", "6 THE CHASSIS", "7 HARD CASES", "THE EXAM" };
@@ -703,6 +706,7 @@ static void mini_tv(int x, int y, int i)
     else if (f & (F_MAGNET | F_PUR)) { fill(x + 2, y + 2, 28, 20, rgbc(255, 0, 0)); if (f & F_PUR) dfill(x + 2, y + 2, 12, 20, 255, 120, 0, 200, 90, 60); if (f & F_MAGNET) disc(x + 23, y + 8, 6, rgbc(170, 0, 200)); }
     else if (f & F_P6) { hline(x + 2, x + 29, y + 9, rgbc(255, 0, 255)); hline(x + 2, x + 29, y + 12, rgbc(0, 255, 0)); vline(x + 13, y + 2, y + 21, rgbc(255, 0, 255)); vline(x + 16, y + 2, y + 21, rgbc(0, 255, 0)); }
     else if (f & F_P4) { hline(x + 2, x + 29, y + 9, rgbc(255, 0, 0)); hline(x + 2, x + 29, y + 11, rgbc(0, 255, 0)); hline(x + 2, x + 29, y + 13, rgbc(0, 0, 255)); vline(x + 13, y + 2, y + 21, rgbc(255, 0, 0)); vline(x + 15, y + 2, y + 21, rgbc(0, 255, 0)); vline(x + 17, y + 2, y + 21, rgbc(0, 0, 255)); }
+    else if (f & F_WEDGE) { box(x + 5, y + 4, 22, 16, rgbc(255, 0, 0)); box(x + 8, y + 7, 16, 10, rgbc(0, 0, 255)); }
     else if (f & F_STRIP1) { box(x + 5, y + 5, 22, 14, w); line(x + 20, y + 4, x + 28, y + 4, rgbc(255, 0, 0)); line(x + 20, y + 6, x + 28, y + 6, rgbc(0, 0, 255)); }
     else if (f & F_TILT) { line(x + 4, y + 7, x + 27, y + 3, w); line(x + 4, y + 20, x + 27, y + 16, w); line(x + 4, y + 7, x + 4, y + 20, w); line(x + 27, y + 3, x + 27, y + 16, w); }
     else if (f & F_PIN) { line(x + 8, y + 4, x + 11, y + 12, w); line(x + 11, y + 12, x + 8, y + 20, w); line(x + 24, y + 4, x + 21, y + 12, w); line(x + 21, y + 12, x + 24, y + 20, w); hline(x + 8, x + 24, y + 4, w); hline(x + 8, x + 24, y + 20, w); }

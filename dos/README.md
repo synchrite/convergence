@@ -20,14 +20,14 @@ Switches: `/BANK` (force bank switching), `/NOSOUND`, `/NOSB`, `/NOADLIB`,
 
 ## What is in it
 
-**The year 1982.** You are the apprentice in Ed's repair shop. Twenty-nine
+**The year 1982.** You are the apprentice in Ed's repair shop. Thirty
 tickets hang on a pegboard, in eight chapters: geometry, picture, purity,
 static convergence, dynamic convergence, the chassis, hard cases, and the exam. The small screen
 on each ticket shows the complaint; once the set is mended it shows colour
 bars. A customer brings each set in, Ed says what to look for, and most jobs
 open with a short game about the one principle they stand on. ESC skips it.
 
-**The service bench** (sixteen alignment jobs). The customer's monitor, with
+**The service bench** (seventeen alignment jobs). The customer's monitor, with
 only the controls the job needs. Four ways to look at it:
 
 | Key | View |

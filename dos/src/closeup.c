@@ -268,6 +268,20 @@ static void strip(int i, int n, int out)   /* n 0: one strip in the hand, not ye
         caps((x0 + x1) / 2 + ox, (y0 + y1) / 2 + oy, x1 + ox, y1 + oy, 4, n > 0 ? 255 : n < 0 ? 60 : 150, n > 0 ? 50 : n < 0 ? 110 : 150, n > 0 ? 40 : n < 0 ? 255 : 150);
     }
 }
+/* a tapered rubber wedge between the glass and the front lip, at angle a; out: how far it still sticks out */
+static void wedge(int a, int out, int held)
+{
+    int x0 = axx(124) + COS(a) * (56 + out) / 127, y0 = axy(124) + SIN(a) * (84 + out) / 127, dx = COS(a), dy = SIN(a) * 3 / 2, L = isq((long)dx * dx + (long)dy * dy), i, j;
+    if (L < 1) L = 1;
+    for (i = 0; i < 68; i++) {                   /* along it in half pixels, thin end first; across it in half pixels too */
+        int w = 5 + i / 6;
+        for (j = -2 * w; j <= 2 * w; j++) {
+            int x = x0 + (i * dx - j * dy) / (2 * L), y = y0 + (i * dy + j * dx) / (2 * L), g = (held ? 104 : 74) - j * 2;
+            if (i > 57) g += 46; if (abs(j) > 2 * w - 3 || i > 65) g = 26;
+            px(x, y, g, g, g + 8);
+        }
+    }
+}
 static void paint_yoke(void)
 {
     int i;
@@ -403,6 +417,12 @@ void cu_back_draw(int control, int turn)
         tab(p, -1, &x0, &y0, 14); tab(p, 1, &x1, &y1, 14);
         halo(x0, y0, 9, 9); if (abs(x0 - x1) + abs(y0 - y1) > 10) halo(x1, y1, 9, 9);
     }
+    else if (control == CT_WV || control == CT_WH) {        /* the three places of the manual, and the one being moved */
+        int up = control == CT_WV, a = up ? -64 : 128, o = 4 + abs(turn) * 2, x, y, k, c = rgbc(255, 214, 60);
+        wedge(64, 0, 0); if (!up) wedge(-64, 0, 0); wedge(a, o, 1);      /* the far side is behind the yoke */
+        x = axx(124) + COS(a) * (74 + o) / 127; y = axy(124) + SIN(a) * (104 + o) / 127; hand_x = x; hand_y = y;
+        for (k = 0; k < 10; k++) if (up) { hline(x + 40 - k, x + 40 + k, y - 18 + k, c); hline(x + 40 - k, x + 40 + k, y + 22 - k, c); } else { vline(x + 14 - k, y + 30 - k, y + 30 + k, c); vline(x - 26 + k, y + 30 - k, y + 30 + k, c); }
+    }
     else if (control >= CT_ST0 && control <= CT_ST7) {
         i = control - CT_ST0; if (!turn) strip(i, 0, 14); lip(i, turn ? 22 : 34, &x0, &y0); halo(x0, y0, 16, 16);
     }
@@ -427,6 +447,8 @@ const char *cu_part(int c)
     "Four-pole rings. Open the tabs a little: red and blue part or meet.",
     "Six-pole rings. They move red and blue the same way. Green stays put.",
     "Six-pole rings. Open the tabs to carry red and blue further together.",
+    "Rubber wedge, top. Slide it in until it just touches the yoke, no further.",
+    "Rubber wedge, side. All three glued, or the yoke will sag again.",
     "Magnetic strip, 12 o'clock, slid under the yoke's front edge. Tape it.",
     "Magnetic strip, half past 1, between the glass and the yoke. Tape it.",
     "Magnetic strip, 3 o'clock, slid under the yoke's front edge. Tape it.",

@@ -1,7 +1,7 @@
 /* All the words: control descriptions, repair jobs, the handbook, test pattern notes. */
 #include "g.h"
 
-const char *grpname[NGRP] = { "GEOMETRY", "PICTURE", "PURITY + STATIC", "CONVERGENCE STRIPS" };
+const char *grpname[NGRP] = { "GEOMETRY", "PICTURE", "PURITY + STATIC", "EDGE CONVERGENCE" };
 const char *patname[NPAT] = { "F1 CROSSHATCH", "F2 DOTS", "F3 RED FIELD", "F4 WHITE FIELD", "F5 PLUGE" };
 const char *pathelp[NPAT] = {
     "Crosshatch: geometry, focus and convergence. Fringes on white lines mean misconvergence.",
@@ -98,6 +98,17 @@ const Ctl ctl[NCTL] = {
      "go round again: purity, four-pole, six-pole, and repeat. When the",
      "centre is white, seal the rings with paint so they cannot turn.", "" },
    "Magenta and green lines do not overlap at the centre. Change 6-POLE SPREAD." },
+ { "YOKE UP/DOWN", G_STRIP, -10, 10, 0, "Tilt of the yoke, held by rubber wedges",
+   { "Three rubber wedges between glass and yoke hold it at its angle. Only when",
+     "one is loose do you tilt it. Up or down: red and blue cross like scissors,",
+     "together in the middle and apart at the ends. Bring the ends together, and",
+     "push the wedge in until it just touches. Never force it." },
+   "Red and blue cross in the middle and part at the ends: YOKE UP/DOWN." },
+ { "YOKE SIDEWAYS", G_STRIP, -10, 10, 0, "Tilt of the yoke, held by rubber wedges",
+   { "Sideways tilt makes the red picture larger than the blue one, or smaller:",
+     "two frames, one inside the other. Tilt until they are the same size. Then",
+     "a dab of adhesive on every wedge, and do not touch it until it has set.", "" },
+   "One colour makes a larger frame than the other: YOKE SIDEWAYS." },
 #define STRIP(n, pos) { n, G_STRIP, -3, 3, 0, "Convergence strip, " pos, \
    { "Dynamic convergence. When the centre is white but an edge or corner", \
      "still shows red and blue fringes, small magnetic strips are slid under", \
@@ -126,7 +137,8 @@ const Job jobs[NJOB] = {
  { "CORNER FRINGES", { "\"The middle is perfect but one corner has fringes.\"", "One strip, at the place nearest the bad corner.", "" }, F_STRIP1, 150, PAT_HATCH },
  { "THE STUDIO MONITOR", { "\"On air in an hour, and the faces have edges.\"", "The centre with the four-pole rings. Only then the edge, with one strip.", "" }, F_P4 | F_STRIP1, 240, PAT_HATCH },
  { "THE PAWN SHOP LOT", { "\"It was cheap.\"", "Height, focus and a ghost. Nobody will tell you the order this time.", "" }, F_VS | F_FOCUS | F_P4, 300, PAT_HATCH },
- { "THE WORKS", { "\"It fell off the van.\"", "Degauss, tilt, focus, the four-pole rings, then one strip.", "" }, F_TILT | F_FOCUS | F_MAGNET | F_P4 | F_STRIP1, 420, PAT_HATCH }
+ { "THE WORKS", { "\"It fell off the van.\"", "Degauss, tilt, focus, the four-pole rings, then one strip.", "" }, F_TILT | F_FOCUS | F_MAGNET | F_P4 | F_STRIP1, 420, PAT_HATCH },
+ { "THE LOOSE WEDGE", { "\"It rattled on the stairs, and now the edges are pink and green.\"", "A wedge has dropped out and the yoke has sagged. Up and down, then sideways.", "" }, F_WEDGE, 150, PAT_HATCH }
 };
 
 const char *handbook[] = {
