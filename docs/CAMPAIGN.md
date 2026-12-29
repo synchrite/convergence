@@ -87,6 +87,7 @@ Differences and open points:
   board, part values as listed.
 - Edge convergence: the manual tilts the yoke and fixes it with three rubber
   wedges. The game uses magnetic strips for the edges, a different technique.
+  Owner's decision, 2026-12-29: keep the strips.
 
 ## Checking it without DOS
 
